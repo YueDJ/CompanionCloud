@@ -12,6 +12,7 @@ import lombok.extern.slf4j.Slf4j;
 import xiaozhi.common.constant.Constant;
 import xiaozhi.common.redis.RedisKeys;
 import xiaozhi.common.redis.RedisUtils;
+import xiaozhi.common.tenant.TenantContext;
 import xiaozhi.modules.agent.dto.AgentChatHistoryReportDTO;
 import xiaozhi.modules.agent.entity.AgentChatHistoryEntity;
 import xiaozhi.modules.agent.entity.AgentEntity;
@@ -50,6 +51,10 @@ public class AgentChatHistoryBizServiceImpl implements AgentChatHistoryBizServic
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Boolean report(AgentChatHistoryReportDTO report) {
+        return TenantContext.callAsSystem(() -> reportInternal(report));
+    }
+
+    private Boolean reportInternal(AgentChatHistoryReportDTO report) {
         String macAddress = report.getMacAddress();
         Byte chatType = report.getChatType();
         Long reportTimeMillis = null != report.getReportTime() ? report.getReportTime()
@@ -64,12 +69,13 @@ public class AgentChatHistoryBizServiceImpl implements AgentChatHistoryBizServic
 
         Integer chatHistoryConf = agentEntity.getChatHistoryConf();
         String agentId = agentEntity.getId();
+        String tenantId = agentEntity.getTenantId();
 
         if (Objects.equals(chatHistoryConf, Constant.ChatHistoryConfEnum.RECORD_TEXT.getCode())) {
-            saveChatText(report, agentId, macAddress, null, reportTimeMillis);
+            saveChatText(report, agentId, tenantId, macAddress, null, reportTimeMillis);
         } else if (Objects.equals(chatHistoryConf, Constant.ChatHistoryConfEnum.RECORD_TEXT_AUDIO.getCode())) {
-            String audioId = saveChatAudio(report);
-            saveChatText(report, agentId, macAddress, audioId, reportTimeMillis);
+            String audioId = saveChatAudio(report, tenantId);
+            saveChatText(report, agentId, tenantId, macAddress, audioId, reportTimeMillis);
         }
 
         // 更新设备最后对话时间
@@ -89,13 +95,13 @@ public class AgentChatHistoryBizServiceImpl implements AgentChatHistoryBizServic
     /**
      * base64解码report.getOpusDataBase64(),存入ai_agent_chat_audio表
      */
-    private String saveChatAudio(AgentChatHistoryReportDTO report) {
+    private String saveChatAudio(AgentChatHistoryReportDTO report, String tenantId) {
         String audioId = null;
 
         if (report.getAudioBase64() != null && !report.getAudioBase64().isEmpty()) {
             try {
                 byte[] audioData = Base64.getDecoder().decode(report.getAudioBase64());
-                audioId = agentChatAudioService.saveAudio(audioData);
+                audioId = agentChatAudioService.saveAudio(audioData, tenantId);
                 log.info("音频数据保存成功，audioId={}", audioId);
             } catch (Exception e) {
                 log.error("音频数据保存失败", e);
@@ -108,12 +114,13 @@ public class AgentChatHistoryBizServiceImpl implements AgentChatHistoryBizServic
     /**
      * 组装上报数据
      */
-    private void saveChatText(AgentChatHistoryReportDTO report, String agentId, String macAddress, String audioId,
-            Long reportTime) {
+    private void saveChatText(AgentChatHistoryReportDTO report, String agentId, String tenantId, String macAddress,
+            String audioId, Long reportTime) {
         // 构建聊天记录实体
         AgentChatHistoryEntity entity = AgentChatHistoryEntity.builder()
                 .macAddress(macAddress)
                 .agentId(agentId)
+                .tenantId(tenantId)
                 .sessionId(report.getSessionId())
                 .chatType(report.getChatType())
                 .content(report.getContent())

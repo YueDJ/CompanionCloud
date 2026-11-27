@@ -69,7 +69,7 @@ public interface CorrectWordFileService {
      * @param agentId 智能体ID
      * @return 替换词列表
      */
-    List<CorrectWordSimpleVO> getAllItemsByAgentId(String agentId);
+    List<CorrectWordSimpleVO> getAllItemsByAgentId(String agentId, String tenantId);
 
     /**
      * 获取智能体关联的替换词文件ID列表

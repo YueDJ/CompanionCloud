@@ -23,6 +23,8 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.apache.ibatis.exceptions.TooManyResultsException;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
@@ -30,6 +32,7 @@ import org.mockito.MockedStatic;
 import xiaozhi.common.constant.Constant;
 import xiaozhi.common.redis.RedisKeys;
 import xiaozhi.common.redis.RedisUtils;
+import xiaozhi.common.tenant.TenantContext;
 import xiaozhi.modules.device.dao.DeviceAddressBookDao;
 import xiaozhi.modules.device.entity.DeviceAddressBookEntity;
 import xiaozhi.modules.device.entity.DeviceEntity;
@@ -43,6 +46,17 @@ class DeviceAddressBookServiceImplTest {
     private static final String THIRD_MAC = "00:11:22:33:44:77";
     // 纯数字的 MAC 大小写化后跟原来一模一样，拿它造不出"只差大小写"的两行
     private static final String HEX_MAC = "00:11:22:33:44:ab";
+    private static final String TENANT_ID = "tenant-address-book";
+
+    @BeforeEach
+    void setTenant() {
+        TenantContext.setTenantId(TENANT_ID);
+    }
+
+    @AfterEach
+    void clearTenant() {
+        TenantContext.clear();
+    }
 
     @Test
     void newEntryUsesTheDedicatedAddressBookInsertMapping() {
@@ -423,6 +437,7 @@ class DeviceAddressBookServiceImplTest {
         entity.setTargetMac(targetMac);
         entity.setAlias(alias);
         entity.setHasPermission(hasPermission);
+        entity.setTenantId(TENANT_ID);
         return entity;
     }
 
@@ -556,8 +571,15 @@ class DeviceAddressBookServiceImplTest {
         Map<String, String> callerBook = new HashMap<>();
         callerBook.put("office", OTHER_MAC + "|1");
         books.put(MAC, callerBook);
-        when(redisUtils.get(RedisKeys.getAddressBookKey())).thenReturn(books);
-        when(deviceService.getDeviceByMacAddress(MAC)).thenReturn(null);
+        DeviceEntity caller = new DeviceEntity();
+        caller.setMacAddress(MAC);
+        caller.setTenantId(TENANT_ID);
+        DeviceEntity target = new DeviceEntity();
+        target.setMacAddress(OTHER_MAC);
+        target.setTenantId(TENANT_ID);
+        when(redisUtils.get(RedisKeys.getAddressBookKey(TENANT_ID))).thenReturn(books);
+        when(deviceService.getDeviceByMacAddress(MAC)).thenReturn(caller);
+        when(deviceService.getDeviceByMacAddress(OTHER_MAC)).thenReturn(target);
         when(sysParamsService.getValue("server.mqtt_manager_api", true)).thenReturn("127.0.0.1:1883");
         when(sysParamsService.getValue(Constant.SERVER_MQTT_SECRET, true)).thenReturn("gateway-key");
 
@@ -580,5 +602,34 @@ class DeviceAddressBookServiceImplTest {
         assertEquals("http://127.0.0.1:1883/api/call/request", sentUrl.get());
         assertTrue(sentBody.get().contains("尾号为55的设备"),
                 "主叫方没登记也没起名时该退回尾号称呼：" + sentBody.get());
+    }
+
+    @Test
+    void callByNicknameRejectsTargetDeviceFromAnotherTenant() {
+        DeviceAddressBookDao addressBookDao = mock(DeviceAddressBookDao.class);
+        RedisUtils redisUtils = mock(RedisUtils.class);
+        DeviceService deviceService = mock(DeviceService.class);
+        SysParamsService sysParamsService = mock(SysParamsService.class);
+        DeviceAddressBookServiceImpl service = new DeviceAddressBookServiceImpl(
+                addressBookDao, redisUtils, deviceService, sysParamsService);
+
+        DeviceEntity caller = new DeviceEntity();
+        caller.setMacAddress(MAC);
+        caller.setTenantId(TENANT_ID);
+        DeviceEntity foreignTarget = new DeviceEntity();
+        foreignTarget.setMacAddress(OTHER_MAC);
+        foreignTarget.setTenantId("another-tenant");
+        when(deviceService.getDeviceByMacAddress(MAC)).thenReturn(caller);
+        when(deviceService.getDeviceByMacAddress(OTHER_MAC)).thenReturn(foreignTarget);
+
+        Map<String, String> callerBook = new HashMap<>();
+        callerBook.put("office", OTHER_MAC + "|1");
+        when(redisUtils.get(RedisKeys.getAddressBookKey(TENANT_ID)))
+                .thenReturn(Map.of(MAC, callerBook));
+
+        Map<String, Object> result = service.callByNickname(MAC, "office", false);
+
+        assertEquals("error", result.get("status"));
+        assertEquals("目标设备不属于当前租户", result.get("message"));
     }
 }

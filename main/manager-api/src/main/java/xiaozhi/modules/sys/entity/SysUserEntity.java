@@ -44,4 +44,14 @@ public class SysUserEntity extends BaseEntity {
     @TableField(fill = FieldFill.INSERT_UPDATE)
     private Date updateDate;
 
+    /**
+     * 所属业务租户
+     */
+    private String tenantId;
+
+    /**
+     * 租户内角色：owner/admin/member
+     */
+    private String tenantRole;
+
 }

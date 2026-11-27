@@ -10,6 +10,7 @@ import xiaozhi.modules.device.dto.DeviceManualAddDTO;
 import xiaozhi.modules.device.dto.DevicePageUserDTO;
 import xiaozhi.modules.device.dto.DeviceReportReqDTO;
 import xiaozhi.modules.device.dto.DeviceReportRespDTO;
+import xiaozhi.modules.device.dto.DeviceUpdateDTO;
 import xiaozhi.modules.device.entity.DeviceEntity;
 import xiaozhi.modules.device.vo.UserShowDeviceListVO;
 
@@ -113,6 +114,11 @@ public interface DeviceService extends BaseService<DeviceEntity> {
      * 手动添加设备
      */
     void manualAddDevice(Long userId, DeviceManualAddDTO dto);
+
+    /**
+     * 更新当前租户内的设备，并可按需切换角色。
+     */
+    void updateDevice(String deviceId, DeviceUpdateDTO dto);
 
     /**
      * 更新设备连接信息

@@ -47,4 +47,16 @@ public class SecurityUser {
     public static Long getUserId() {
         return getUser().getId();
     }
+
+    public static String getTenantId() {
+        return getUser().getTenantId();
+    }
+
+    public static String getTenantRole() {
+        return getUser().getTenantRole();
+    }
+
+    public static boolean isSuperAdmin() {
+        return Integer.valueOf(1).equals(getUser().getSuperAdmin());
+    }
 }

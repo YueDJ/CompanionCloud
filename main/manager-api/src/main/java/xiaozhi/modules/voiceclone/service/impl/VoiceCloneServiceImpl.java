@@ -116,6 +116,10 @@ public class VoiceCloneServiceImpl extends BaseServiceImpl<VoiceCloneDao, VoiceC
             entity.setVoiceId(voiceId);
             entity.setName(namePrefix + "_" + index);
             entity.setUserId(dto.getUserId());
+            SysUserEntity owner = sysUserDao.selectById(dto.getUserId());
+            if (owner != null) {
+                entity.setTenantId(owner.getTenantId());
+            }
             entity.setLanguages(dto.getLanguages());
             entity.setTrainStatus(0); // 默认训练中
             batchInsertList.add(entity);
@@ -179,6 +183,13 @@ public class VoiceCloneServiceImpl extends BaseServiceImpl<VoiceCloneDao, VoiceC
     @Override
     public List<VoiceCloneResponseDTO> getByUserIdWithNames(Long userId) {
         List<VoiceCloneEntity> entityList = getByUserId(userId);
+        return convertToResponseDTOList(entityList);
+    }
+
+    @Override
+    public List<VoiceCloneResponseDTO> getTenantVoicesWithNames() {
+        List<VoiceCloneEntity> entityList = baseDao.selectList(new QueryWrapper<VoiceCloneEntity>()
+                .orderByDesc("create_date"));
         return convertToResponseDTOList(entityList);
     }
 

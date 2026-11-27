@@ -36,6 +36,7 @@ import xiaozhi.modules.device.service.DeviceService;
 import xiaozhi.modules.device.vo.UserShowDeviceListVO;
 import xiaozhi.modules.security.user.SecurityUser;
 import xiaozhi.modules.sys.service.SysParamsService;
+import xiaozhi.modules.tenant.service.TenantAccessGuard;
 
 @Tag(name = "设备管理")
 @RestController
@@ -45,19 +46,22 @@ public class DeviceController {
     private final DeviceAddressBookService deviceAddressBookService;
     private final RedisUtils redisUtils;
     private final SysParamsService sysParamsService;
+    private final TenantAccessGuard tenantAccessGuard;
 
     public DeviceController(DeviceService deviceService, DeviceAddressBookService deviceAddressBookService,
-            RedisUtils redisUtils, SysParamsService sysParamsService) {
+            RedisUtils redisUtils, SysParamsService sysParamsService, TenantAccessGuard tenantAccessGuard) {
         this.deviceService = deviceService;
         this.deviceAddressBookService = deviceAddressBookService;
         this.redisUtils = redisUtils;
         this.sysParamsService = sysParamsService;
+        this.tenantAccessGuard = tenantAccessGuard;
     }
 
     @PostMapping("/bind/{agentId}/{deviceCode}")
     @Operation(summary = "绑定设备")
     @RequiresPermissions("sys:role:normal")
     public Result<Void> bindDevice(@PathVariable String agentId, @PathVariable String deviceCode) {
+        tenantAccessGuard.requireResourceManager();
         deviceService.deviceActivation(agentId, deviceCode);
         return new Result<>();
     }
@@ -107,6 +111,7 @@ public class DeviceController {
     @Operation(summary = "解绑设备")
     @RequiresPermissions("sys:role:normal")
     public Result<Void> unbindDevice(@RequestBody DeviceUnBindDTO unDeviveBind) {
+        tenantAccessGuard.requireResourceManager();
         UserDetail user = SecurityUser.getUser();
         deviceService.unbindDevice(user.getId(), unDeviveBind.getDeviceId());
         return new Result<Void>();
@@ -116,18 +121,7 @@ public class DeviceController {
     @Operation(summary = "更新设备信息")
     @RequiresPermissions("sys:role:normal")
     public Result<Void> updateDeviceInfo(@PathVariable String id, @Valid @RequestBody DeviceUpdateDTO deviceUpdateDTO) {
-        DeviceEntity entity = deviceService.selectById(id);
-        if (entity == null) {
-            return new Result<Void>().error("设备不存在");
-        }
-        UserDetail user = SecurityUser.getUser();
-        if (!entity.getUserId().equals(user.getId())) {
-            return new Result<Void>().error("设备不存在");
-        }
-        BeanUtils.copyProperties(deviceUpdateDTO, entity);
-        if (!deviceService.updateById(entity)) {
-            return new Result<Void>().error(ErrorCode.UPDATE_DATA_FAILED);
-        }
+        deviceService.updateDevice(id, deviceUpdateDTO);
         return new Result<Void>();
     }
 
@@ -135,6 +129,7 @@ public class DeviceController {
     @Operation(summary = "手动添加设备")
     @RequiresPermissions("sys:role:normal")
     public Result<Void> manualAddDevice(@RequestBody @Valid DeviceManualAddDTO dto) {
+        tenantAccessGuard.requireResourceManager();
         UserDetail user = SecurityUser.getUser();
         deviceService.manualAddDevice(user.getId(), dto);
         return new Result<>();
@@ -157,6 +152,7 @@ public class DeviceController {
     @RequiresPermissions("sys:role:normal")
     public Result<Object> callDeviceTool(@PathVariable String deviceId,
             @Valid @RequestBody DeviceToolsCallReqDTO request) {
+        tenantAccessGuard.requireResourceManager();
         String toolName = request.getName();
         Map<String, Object> arguments = request.getArguments();
 
@@ -195,6 +191,7 @@ public class DeviceController {
     @Operation(summary = "更新设备通讯录别名")
     @RequiresPermissions("sys:role:normal")
     public Result<Void> updateAlias(@Valid @RequestBody DeviceAddressBookAliasDTO dto) {
+        tenantAccessGuard.requireResourceManager();
         if (deviceService.getOwnedDeviceByMacAddress(dto.getMacAddress()) == null) {
             return new Result<Void>().error("无权限操作该设备");
         }
@@ -206,6 +203,7 @@ public class DeviceController {
     @Operation(summary = "更新设备通讯录权限")
     @RequiresPermissions("sys:role:normal")
     public Result<Void> updatePermission(@Valid @RequestBody DeviceAddressBookPermissionDTO dto) {
+        tenantAccessGuard.requireResourceManager();
         if (deviceService.getOwnedDeviceByMacAddress(dto.getMacAddress()) == null) {
             return new Result<Void>().error("无权限操作该设备");
         }

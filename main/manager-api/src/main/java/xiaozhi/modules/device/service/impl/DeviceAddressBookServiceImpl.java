@@ -20,6 +20,7 @@ import cn.hutool.json.JSONUtil;
 import xiaozhi.common.constant.Constant;
 import xiaozhi.common.redis.RedisKeys;
 import xiaozhi.common.redis.RedisUtils;
+import xiaozhi.common.tenant.TenantContext;
 import xiaozhi.modules.device.dao.DeviceAddressBookDao;
 import xiaozhi.modules.device.entity.DeviceAddressBookEntity;
 import xiaozhi.modules.device.entity.DeviceEntity;
@@ -55,17 +56,30 @@ public class DeviceAddressBookServiceImpl implements DeviceAddressBookService {
     @Override
     @SuppressWarnings("unchecked")
     public Map<String, Map<String, String>> getAllAddressBooks() {
-        Object cached = redisUtils.get(RedisKeys.getAddressBookKey());
+        String tenantId = TenantContext.requireTenantId();
+        return getAllAddressBooksForTenant(tenantId);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Map<String, String>> getAllAddressBooksForTenant(String tenantId) {
+        String cacheKey = RedisKeys.getAddressBookKey(tenantId);
+        Object cached = redisUtils.get(cacheKey);
         if (cached != null) {
             return (Map<String, Map<String, String>>) cached;
         }
-        refreshCache();
-        return (Map<String, Map<String, String>>) redisUtils.get(RedisKeys.getAddressBookKey());
+        refreshCache(tenantId, true);
+        return (Map<String, Map<String, String>>) redisUtils.get(cacheKey);
     }
 
     @Override
     public Map<String, Object> callByNickname(String callerMac, String nickname, boolean isAnswer) {
-        Map<String, Map<String, String>> allBooks = getAllAddressBooks();
+        DeviceEntity callerDevice = deviceService.getDeviceByMacAddress(callerMac);
+        if (callerDevice == null || StringUtils.isBlank(callerDevice.getTenantId())) {
+            return errorResult("主叫设备不存在");
+        }
+        String tenantId = callerDevice.getTenantId();
+        Map<String, Map<String, String>> allBooks = TenantContext.callAsSystem(
+                () -> getAllAddressBooksForTenant(tenantId));
 
         if (isAnswer) {
             return postToMqtt("/api/call/accept", Map.of("mac", callerMac), "接听");
@@ -83,6 +97,10 @@ public class DeviceAddressBookServiceImpl implements DeviceAddressBookService {
         String[] parts = targetMacWithPerm.split("\\|");
         String targetMac = parts[0];
         boolean hasPermission = parts.length > 1 && "1".equals(parts[1]);
+        DeviceEntity targetDevice = deviceService.getDeviceByMacAddress(targetMac);
+        if (targetDevice == null || !tenantId.equals(targetDevice.getTenantId())) {
+            return errorResult("目标设备不属于当前租户");
+        }
 
         if (!hasPermission) {
             return errorResult("呼叫失败，您没有权限呼叫该设备");
@@ -99,7 +117,6 @@ public class DeviceAddressBookServiceImpl implements DeviceAddressBookService {
             // 对方那边给主叫方起的称呼在上面的 targetBook 里已经查过。
             // 产品上按「来电显示」的口径处理，所以这里不套通讯录那套「不抄对方私产」的限制
             // 这个接口没有登录用户上下文，归属校验那个查法在这里会返回空，只能用不校验归属的查法
-            DeviceEntity callerDevice = deviceService.getDeviceByMacAddress(callerMac);
             if (callerDevice != null) {
                 callerNickname = callerDevice.getAlias();
             }
@@ -115,8 +132,15 @@ public class DeviceAddressBookServiceImpl implements DeviceAddressBookService {
 
     @Override
     public void refreshCache() {
+        refreshCache(TenantContext.requireTenantId(), false);
+    }
+
+    private void refreshCache(String tenantId, boolean explicitTenantFilter) {
         Map<String, Map<String, String>> result = new HashMap<>();
-        List<DeviceAddressBookEntity> allRecords = assignUniqueAliases(deviceAddressBookDao.selectList(null));
+        QueryWrapper<DeviceAddressBookEntity> query = explicitTenantFilter
+                ? new QueryWrapper<DeviceAddressBookEntity>().eq("tenant_id", tenantId)
+                : null;
+        List<DeviceAddressBookEntity> allRecords = assignUniqueAliases(deviceAddressBookDao.selectList(query));
         Map<String, String> reverseMap = new HashMap<>();
 
         for (DeviceAddressBookEntity entity : allRecords) {
@@ -143,7 +167,7 @@ public class DeviceAddressBookServiceImpl implements DeviceAddressBookService {
             }
         }
 
-        redisUtils.set(RedisKeys.getAddressBookKey(), result);
+        redisUtils.set(RedisKeys.getAddressBookKey(tenantId), result);
     }
 
     /**
@@ -209,6 +233,7 @@ public class DeviceAddressBookServiceImpl implements DeviceAddressBookService {
 
     @Override
     public void saveOrUpdate(String macAddress, String targetMac, String alias, Boolean hasPermission) {
+        String tenantId = TenantContext.requireTenantId();
         QueryWrapper<DeviceAddressBookEntity> wrapper = new QueryWrapper<>();
         wrapper.eq("mac_address", macAddress).eq("target_mac", targetMac);
         DeviceAddressBookEntity record = deviceAddressBookDao.selectOne(wrapper);
@@ -240,6 +265,7 @@ public class DeviceAddressBookServiceImpl implements DeviceAddressBookService {
             alias = generateUniqueAlias(macAddress, targetMac, alias);
             entity.setAlias(alias);
             entity.setHasPermission(hasPermission);
+            entity.setTenantId(tenantId);
             deviceAddressBookDao.insertAddressBook(entity);
         } else {
             if (alias != null) {

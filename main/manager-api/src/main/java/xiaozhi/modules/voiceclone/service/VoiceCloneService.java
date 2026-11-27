@@ -40,6 +40,11 @@ public interface VoiceCloneService extends BaseService<VoiceCloneEntity> {
     List<VoiceCloneEntity> getByUserId(Long userId);
 
     /**
+     * 查询当前租户共享的克隆音色。
+     */
+    List<VoiceCloneResponseDTO> getTenantVoicesWithNames();
+
+    /**
      * 分页查询带模型名称和用户名称的声音克隆列表
      */
     PageData<VoiceCloneResponseDTO> pageWithNames(Map<String, Object> params);

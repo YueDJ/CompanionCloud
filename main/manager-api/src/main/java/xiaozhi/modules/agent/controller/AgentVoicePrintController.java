@@ -26,6 +26,7 @@ import xiaozhi.modules.agent.service.AgentVoicePrintService;
 import xiaozhi.modules.agent.vo.AgentVoicePrintVO;
 import xiaozhi.modules.security.user.SecurityUser;
 import xiaozhi.modules.sys.service.SysParamsService;
+import xiaozhi.modules.tenant.service.TenantAccessGuard;
 
 @Tag(name = "智能体声纹管理")
 @AllArgsConstructor
@@ -34,11 +35,13 @@ import xiaozhi.modules.sys.service.SysParamsService;
 public class AgentVoicePrintController {
     private final AgentVoicePrintService agentVoicePrintService;
     private final SysParamsService sysParamsService;
+    private final TenantAccessGuard tenantAccessGuard;
 
     @PostMapping
     @Operation(summary = "创建智能体的声纹")
     @RequiresPermissions("sys:role:normal")
     public Result<Void> save(@RequestBody @Valid AgentVoicePrintSaveDTO dto) {
+        tenantAccessGuard.requireResourceManager();
         boolean b = agentVoicePrintService.insert(dto);
         if (b) {
             return new Result<>();
@@ -50,6 +53,7 @@ public class AgentVoicePrintController {
     @Operation(summary = "更新智能体的对应声纹")
     @RequiresPermissions("sys:role:normal")
     public Result<Void> update(@RequestBody @Valid AgentVoicePrintUpdateDTO dto) {
+        tenantAccessGuard.requireResourceManager();
         Long userId = SecurityUser.getUserId();
         boolean b = agentVoicePrintService.update(userId, dto);
         if (b) {
@@ -62,6 +66,7 @@ public class AgentVoicePrintController {
     @Operation(summary = "删除智能体对应声纹")
     @RequiresPermissions("sys:role:normal")
     public Result<Void> delete(@PathVariable String id) {
+        tenantAccessGuard.requireResourceManager();
         Long userId = SecurityUser.getUserId();
         // 先删除关联的设备
         boolean delete = agentVoicePrintService.delete(userId, id);
@@ -75,6 +80,7 @@ public class AgentVoicePrintController {
     @Operation(summary = "获取用户指定智能体声纹列表")
     @RequiresPermissions("sys:role:normal")
     public Result<List<AgentVoicePrintVO>> list(@PathVariable String id) {
+        tenantAccessGuard.requireMember();
         String voiceprintUrl = sysParamsService.getValue("server.voice_print", true);
         if (StringUtils.isBlank(voiceprintUrl) || "null".equals(voiceprintUrl)) {
             throw new RenException(ErrorCode.VOICEPRINT_API_NOT_CONFIGURED);

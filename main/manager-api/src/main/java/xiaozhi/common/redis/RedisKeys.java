@@ -1,5 +1,7 @@
 package xiaozhi.common.redis;
 
+import xiaozhi.common.tenant.TenantContext;
+
 /**
  * Redis Key 常量类
  * Copyright (c) 人人开源 All rights reserved.
@@ -192,7 +194,12 @@ public class RedisKeys {
      * 设备通讯录缓存Key
      */
     public static String getAddressBookKey() {
-        return "device:address_book:all";
+        String tenantId = TenantContext.getTenantId();
+        return getAddressBookKey(tenantId == null ? "legacy" : tenantId);
+    }
+
+    public static String getAddressBookKey(String tenantId) {
+        return "device:address_book:" + tenantId;
     }
 
 }

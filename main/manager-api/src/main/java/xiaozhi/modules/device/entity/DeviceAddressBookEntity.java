@@ -46,4 +46,7 @@ public class DeviceAddressBookEntity {
     @TableField(fill = FieldFill.INSERT_UPDATE)
     @Schema(description = "更新时间")
     private Date updateDate;
+
+    @Schema(description = "所属租户ID")
+    private String tenantId;
 }

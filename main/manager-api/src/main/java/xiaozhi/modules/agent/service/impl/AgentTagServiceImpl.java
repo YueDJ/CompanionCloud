@@ -18,6 +18,7 @@ import lombok.AllArgsConstructor;
 import xiaozhi.common.exception.ErrorCode;
 import xiaozhi.common.exception.RenException;
 import xiaozhi.common.service.impl.BaseServiceImpl;
+import xiaozhi.common.tenant.TenantContext;
 import xiaozhi.modules.agent.dao.AgentTagDao;
 import xiaozhi.modules.agent.dao.AgentTagRelationDao;
 import xiaozhi.modules.agent.dto.AgentTagDTO;
@@ -52,6 +53,7 @@ public class AgentTagServiceImpl extends BaseServiceImpl<AgentTagDao, AgentTagEn
         tag.setCreatedAt(new Date());
         tag.setUpdatedAt(new Date());
         tag.setDeleted(0);
+        tag.setTenantId(TenantContext.requireTenantId());
         baseDao.insert(tag);
         return tag;
     }
@@ -109,6 +111,7 @@ public class AgentTagServiceImpl extends BaseServiceImpl<AgentTagDao, AgentTagEn
                 .collect(Collectors.toMap(AgentTagEntity::getTagName, t -> t, (a, b) -> a));
 
         List<AgentTagEntity> tagsToInsert = new ArrayList<>();
+        String tenantId = TenantContext.requireTenantId();
         for (String tagName : newTagNames) {
             AgentTagEntity existTag = existTagMap.get(tagName);
             if (existTag != null) {
@@ -119,6 +122,7 @@ public class AgentTagServiceImpl extends BaseServiceImpl<AgentTagDao, AgentTagEn
                 tag.setTagName(tagName);
                 tag.setSort(0);
                 tag.setDeleted(0);
+                tag.setTenantId(tenantId);
                 tag.setCreatedAt(new Date());
                 tag.setUpdatedAt(new Date());
                 tagsToInsert.add(tag);
@@ -133,14 +137,20 @@ public class AgentTagServiceImpl extends BaseServiceImpl<AgentTagDao, AgentTagEn
         }
 
         if (tagIds != null && !tagIds.isEmpty()) {
-            List<AgentTagEntity> tagIdEntities = baseDao.selectByIds(tagIds);
+            List<String> distinctTagIds = tagIds.stream().filter(tagId -> tagId != null && !tagId.isBlank())
+                    .distinct()
+                    .toList();
+            List<AgentTagEntity> tagIdEntities = baseDao.selectByIds(distinctTagIds);
+            if (tagIdEntities.size() != distinctTagIds.size()) {
+                throw new RenException(ErrorCode.NO_PERMISSION);
+            }
             for (AgentTagEntity tag : tagIdEntities) {
                 if (tag != null && (currentTagNames.contains(tag.getTagName()) ||
                         newTagNames.contains(tag.getTagName()))) {
                     throw new RenException(ErrorCode.AGENT_TAG_NAME_DUPLICATE);
                 }
             }
-            allTagIds.addAll(tagIds);
+            allTagIds.addAll(distinctTagIds);
         }
 
         if (allTagIds.isEmpty()) {
@@ -158,6 +168,7 @@ public class AgentTagServiceImpl extends BaseServiceImpl<AgentTagDao, AgentTagEn
             relation.setSort(sort++);
             relation.setCreatedAt(now);
             relation.setUpdatedAt(now);
+            relation.setTenantId(tenantId);
             relations.add(relation);
         }
         agentTagRelationDao.batchInsertRelation(relations);

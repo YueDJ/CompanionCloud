@@ -725,6 +725,7 @@ public class KnowledgeFilesServiceImpl extends BaseServiceImpl<DocumentDao, Docu
         }
 
         log.info("=== 开始召回测试: req={} ===", req);
+        knowledgeBaseService.requireDatasetsAccessible(req.getDatasetIds());
 
         try {
             Map<String, Object> ragConfig = knowledgeBaseService.getRAGConfigByDatasetId(req.getDatasetIds().get(0));

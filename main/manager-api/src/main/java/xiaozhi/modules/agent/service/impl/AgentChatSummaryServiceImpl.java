@@ -164,7 +164,8 @@ public class AgentChatSummaryServiceImpl implements AgentChatSummaryService {
             String title = llmService.generateTitle(conversation.toString(), slmModelId);
 
             if (StringUtils.isNotBlank(title)) {
-                agentChatTitleService.saveOrUpdateTitle(sessionId, title);
+                agentChatTitleService.saveOrUpdateTitle(
+                        sessionId, title, agentService.getAgentById(agentId).getTenantId());
                 log.info("成功保存会话 {} 的标题: {}", sessionId, title);
                 return true;
             }

@@ -43,6 +43,9 @@ public class AgentChatHistoryEntity {
     @TableField(value = "agent_id")
     private String agentId;
 
+    @TableField(value = "tenant_id")
+    private String tenantId;
+
     /**
      * 会话ID
      */

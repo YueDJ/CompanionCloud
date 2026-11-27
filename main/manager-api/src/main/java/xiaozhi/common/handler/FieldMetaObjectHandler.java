@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 import com.baomidou.mybatisplus.core.handlers.MetaObjectHandler;
 
 import xiaozhi.common.constant.Constant;
+import xiaozhi.common.tenant.TenantContext;
 import xiaozhi.common.user.UserDetail;
 import xiaozhi.modules.security.user.SecurityUser;
 
@@ -24,6 +25,7 @@ public class FieldMetaObjectHandler implements MetaObjectHandler {
     private final static String UPDATER = "updater";
 
     private final static String DATA_OPERATION = "dataOperation";
+    private final static String TENANT_ID = "tenantId";
 
     @Override
     public void insertFill(MetaObject metaObject) {
@@ -35,6 +37,14 @@ public class FieldMetaObjectHandler implements MetaObjectHandler {
         // 创建时间 - 支持createDate和createdAt两种字段名
         if (metaObject.hasSetter(CREATE_DATE)) {
             strictInsertFill(metaObject, CREATE_DATE, Date.class, date);
+        }
+
+        // 租户业务实体自动归属当前租户
+        if (metaObject.hasSetter(TENANT_ID) && metaObject.getValue(TENANT_ID) == null) {
+            String tenantId = TenantContext.getTenantId();
+            if (tenantId != null && !tenantId.isBlank()) {
+                strictInsertFill(metaObject, TENANT_ID, String.class, tenantId);
+            }
         }
         if (metaObject.hasSetter("createdAt")) {
             strictInsertFill(metaObject, "createdAt", Date.class, date);

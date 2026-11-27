@@ -260,4 +260,11 @@ public interface ErrorCode {
     // 替换词相关错误码
     int CORRECT_WORD_FILE_NAME_EXISTS = 10203; // 文件名已存在
     int FILE_SIZE_OVER_LIMIT = 10204; // 文件大小超过限制
+
+    // 租户相关错误码
+    int TENANT_NOT_ASSIGNED = 10205; // 当前用户未分配租户
+    int TENANT_NOT_FOUND = 10206; // 租户不存在或已停用
+    int TENANT_MEMBER_EXISTS = 10207; // 用户已属于当前租户
+    int TENANT_ROLE_INVALID = 10208; // 租户角色不合法
+    int TENANT_MEMBER_NOT_FOUND = 10209; // 租户成员不存在
 }

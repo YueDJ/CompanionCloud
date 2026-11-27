@@ -49,9 +49,8 @@ public class ModelProviderServiceImpl extends BaseServiceImpl<ModelProviderDao, 
         // 2. 获取当前用户的知识库列表并追加到结果中
         UserDetail userDetail = SecurityUser.getUser();
         if (userDetail != null && userDetail.getId() != null) {
-            // 查询当前用户的知识库
+            // 查询当前租户的知识库，tenant_id 由 MyBatis 租户拦截器自动注入
             LambdaQueryWrapper<KnowledgeBaseEntity> kbQueryWrapper = new LambdaQueryWrapper<>();
-            kbQueryWrapper.eq(KnowledgeBaseEntity::getCreator, userDetail.getId());
             kbQueryWrapper.eq(KnowledgeBaseEntity::getStatus, 1); // 只获取启用状态的知识库
             List<KnowledgeBaseEntity> knowledgeBases = knowledgeBaseDao.selectList(kbQueryWrapper);
 

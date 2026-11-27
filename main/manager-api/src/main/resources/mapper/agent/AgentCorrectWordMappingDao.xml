@@ -11,15 +11,15 @@
     </delete>
 
     <insert id="batchInsertMapping" parameterType="java.util.List">
-        INSERT INTO ai_agent_correct_word_mapping (id, agent_id, file_id, creator, created_at, updater, updated_at)
+        INSERT INTO ai_agent_correct_word_mapping (id, agent_id, file_id, tenant_id, creator, created_at, updater, updated_at)
         VALUES
         <foreach collection="list" item="item" separator=",">
-            (#{item.id}, #{item.agentId}, #{item.fileId}, #{item.creator}, #{item.createdAt}, #{item.updater}, #{item.updatedAt})
+            (#{item.id}, #{item.agentId}, #{item.fileId}, #{item.tenantId}, #{item.creator}, #{item.createdAt}, #{item.updater}, #{item.updatedAt})
         </foreach>
     </insert>
 
     <select id="selectByAgentId" resultType="xiaozhi.modules.agent.entity.AgentCorrectWordMappingEntity">
-        SELECT id, agent_id, file_id, creator, created_at, updater, updated_at
+        SELECT id, agent_id, file_id, tenant_id, creator, created_at, updater, updated_at
         FROM ai_agent_correct_word_mapping
         WHERE agent_id = #{agentId}
     </select>

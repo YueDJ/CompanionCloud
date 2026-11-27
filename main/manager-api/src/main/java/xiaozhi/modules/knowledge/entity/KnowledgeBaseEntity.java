@@ -30,6 +30,9 @@ public class KnowledgeBaseEntity {
     @Schema(description = "租户ID")
     private String tenantId;
 
+    @Schema(description = "RAGFlow 租户ID")
+    private String ragflowTenantId;
+
     @Schema(description = "知识库名称")
     private String name;
 

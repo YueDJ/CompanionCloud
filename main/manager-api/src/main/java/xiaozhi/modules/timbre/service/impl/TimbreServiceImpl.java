@@ -22,7 +22,6 @@ import xiaozhi.common.service.impl.BaseServiceImpl;
 import xiaozhi.common.utils.ConvertUtils;
 import xiaozhi.common.utils.MessageUtils;
 import xiaozhi.modules.model.dto.VoiceDTO;
-import xiaozhi.modules.security.user.SecurityUser;
 import xiaozhi.modules.timbre.dao.TimbreDao;
 import xiaozhi.modules.timbre.dto.TimbreDataDTO;
 import xiaozhi.modules.timbre.dto.TimbrePageDTO;
@@ -141,11 +140,9 @@ public class TimbreServiceImpl extends BaseServiceImpl<TimbreDao, TimbreEntity> 
                 })
                 .collect(Collectors.toList());
 
-        // 获取当前登录用户ID
-        Long currentUserId = SecurityUser.getUser().getId();
-        if (currentUserId != null) {
-            // 查询用户的所有克隆音色记录
-            List<VoiceDTO> cloneEntities = voiceCloneDao.getTrainSuccess(ttsModelId, currentUserId);
+        if (StringUtils.isNotBlank(ttsModelId)) {
+            // 租户拦截器补充 tenant_id，同一租户成员共享已训练克隆音色
+            List<VoiceDTO> cloneEntities = voiceCloneDao.getTrainSuccess(ttsModelId);
             for (VoiceDTO entity : cloneEntities) {
                 // 只添加训练成功的克隆音色，且模型ID匹配
                 VoiceDTO voiceDTO = new VoiceDTO();

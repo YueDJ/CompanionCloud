@@ -27,6 +27,7 @@ import xiaozhi.common.exception.RenException;
 import xiaozhi.common.page.PageData;
 import xiaozhi.common.redis.RedisKeys;
 import xiaozhi.common.redis.RedisUtils;
+import xiaozhi.common.tenant.TenantContext;
 import xiaozhi.common.user.UserDetail;
 import xiaozhi.common.utils.Result;
 import xiaozhi.common.validator.ValidatorUtils;
@@ -34,6 +35,7 @@ import xiaozhi.modules.security.user.SecurityUser;
 import xiaozhi.modules.voiceclone.dto.VoiceCloneResponseDTO;
 import xiaozhi.modules.voiceclone.entity.VoiceCloneEntity;
 import xiaozhi.modules.voiceclone.service.VoiceCloneService;
+import xiaozhi.modules.tenant.service.TenantAccessGuard;
 
 @Tag(name = "音色资源管理", description = "音色资源开通相关接口")
 @Slf4j
@@ -44,6 +46,7 @@ public class VoiceCloneController {
 
     private final VoiceCloneService voiceCloneService;
     private final RedisUtils redisUtils;
+    private final TenantAccessGuard tenantAccessGuard;
 
     @GetMapping
     @Operation(summary = "分页查询音色资源")
@@ -55,8 +58,6 @@ public class VoiceCloneController {
     public Result<PageData<VoiceCloneResponseDTO>> page(
             @Parameter(hidden = true) @RequestParam Map<String, Object> params) {
         ValidatorUtils.validateEntity(params);
-        UserDetail user = SecurityUser.getUser();
-        params.put("userId", user.getId().toString());
         PageData<VoiceCloneResponseDTO> page = voiceCloneService.pageWithNames(params);
         return new Result<PageData<VoiceCloneResponseDTO>>().ok(page);
     }
@@ -94,6 +95,7 @@ public class VoiceCloneController {
             if (voiceFile.getSize() > 10 * 1024 * 1024) {
                 return new Result<String>().error(ErrorCode.VOICE_CLONE_AUDIO_TOO_LARGE);
             }
+            tenantAccessGuard.requireResourceManager();
             // 检查权限
             checkPermission(id);
             // 调用服务层处理
@@ -109,6 +111,7 @@ public class VoiceCloneController {
     @Operation(summary = "更新声音克隆名称")
     @RequiresPermissions("sys:role:normal")
     public Result<String> updateName(@RequestBody Map<String, String> params) {
+        tenantAccessGuard.requireResourceManager();
         try {
             String id = params.get("id");
             String name = params.get("name");
@@ -156,7 +159,7 @@ public class VoiceCloneController {
                 return;
             }
             // 获取音频数据
-            byte[] voiceData = voiceCloneService.getVoiceData(id);
+            byte[] voiceData = TenantContext.callAsSystem(() -> voiceCloneService.getVoiceData(id));
 
             if (voiceData == null || voiceData.length == 0) {
                 response.setStatus(HttpServletResponse.SC_NOT_FOUND);
@@ -181,6 +184,7 @@ public class VoiceCloneController {
     @Operation(summary = "复刻音频")
     @RequiresPermissions("sys:role:normal")
     public Result<String> cloneAudio(@RequestBody Map<String, String> params) {
+        tenantAccessGuard.requireResourceManager();
         String cloneId = params.get("cloneId");
         checkPermission(cloneId);
         // 调用服务层进行语音克隆训练
@@ -193,8 +197,6 @@ public class VoiceCloneController {
         if (voiceClone == null) {
             throw new RenException(ErrorCode.VOICE_CLONE_RECORD_NOT_EXIST);
         }
-        if (!voiceClone.getUserId().equals(SecurityUser.getUser().getId())) {
-            throw new RenException(ErrorCode.VOICE_RESOURCE_NO_PERMISSION);
-        }
+        tenantAccessGuard.requireMember();
     }
 }

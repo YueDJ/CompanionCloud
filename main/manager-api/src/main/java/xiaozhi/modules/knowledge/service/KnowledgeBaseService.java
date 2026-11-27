@@ -65,6 +65,11 @@ public interface KnowledgeBaseService extends BaseService<KnowledgeBaseEntity> {
     List<KnowledgeBaseDTO> getByDatasetIdList(List<String> datasetIdList);
 
     /**
+     * 校验一批 dataset_id 或本地知识库 ID 都属于当前租户。
+     */
+    void requireDatasetsAccessible(List<String> datasetIds);
+
+    /**
      * 根据知识库ID删除知识库
      * 
      * @param datasetId 知识库ID

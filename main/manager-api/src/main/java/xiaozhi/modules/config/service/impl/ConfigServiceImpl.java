@@ -19,6 +19,7 @@ import xiaozhi.common.exception.ErrorCode;
 import xiaozhi.common.exception.RenException;
 import xiaozhi.common.redis.RedisKeys;
 import xiaozhi.common.redis.RedisUtils;
+import xiaozhi.common.tenant.TenantContext;
 import xiaozhi.common.utils.ConvertUtils;
 import xiaozhi.common.utils.JsonUtils;
 import xiaozhi.modules.agent.dao.AgentVoicePrintDao;
@@ -116,6 +117,10 @@ public class ConfigServiceImpl implements ConfigService {
 
     @Override
     public Map<String, Object> getAgentModels(String macAddress, Map<String, String> selectedModule) {
+        return TenantContext.callAsSystem(() -> getAgentModelsInternal(macAddress, selectedModule));
+    }
+
+    private Map<String, Object> getAgentModelsInternal(String macAddress, Map<String, String> selectedModule) {
         // 检查是否为管理控制台请求
         String redisKey = RedisKeys.getTmpRegisterMacKey(macAddress);
         Object isAdminRequest = redisUtils.get(redisKey);
@@ -160,6 +165,9 @@ public class ConfigServiceImpl implements ConfigService {
         } else {
             VoiceCloneEntity voice_print = cloneVoiceService.selectById(agent.getTtsVoiceId());
             if (voice_print != null) {
+                if (!agent.getTenantId().equals(voice_print.getTenantId())) {
+                    throw new RenException(ErrorCode.VOICE_RESOURCE_NO_PERMISSION);
+                }
                 voice = voice_print.getVoiceId();
                 // 优先使用用户选择的语言，如果没有则使用默认值
                 language = StringUtils.isNotBlank(agent.getTtsLanguage()) ? agent.getTtsLanguage() : "普通话";
@@ -249,11 +257,16 @@ public class ConfigServiceImpl implements ConfigService {
 
     @Override
     public List<String> getCorrectWords(String macAddress) {
+        return TenantContext.callAsSystem(() -> getCorrectWordsInternal(macAddress));
+    }
+
+    private List<String> getCorrectWordsInternal(String macAddress) {
         DeviceEntity device = deviceService.getDeviceByMacAddress(macAddress);
         if (device == null) {
             return Collections.emptyList();
         }
-        List<CorrectWordSimpleVO> items = correctWordFileService.getAllItemsByAgentId(device.getAgentId());
+        List<CorrectWordSimpleVO> items = correctWordFileService.getAllItemsByAgentId(
+                device.getAgentId(), device.getTenantId());
         return items.stream()
                 .map(item -> item.getSourceWord() + "|" + item.getTargetWord())
                 .collect(Collectors.toList());

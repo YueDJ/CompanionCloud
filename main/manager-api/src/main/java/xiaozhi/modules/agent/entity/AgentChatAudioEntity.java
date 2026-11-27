@@ -1,6 +1,7 @@
 package xiaozhi.modules.agent.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 
@@ -21,6 +22,9 @@ public class AgentChatAudioEntity {
      */
     @TableId(type = IdType.ASSIGN_UUID)
     private String id;
+
+    @TableField("tenant_id")
+    private String tenantId;
 
     /**
      * 音频opus数据

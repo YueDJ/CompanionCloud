@@ -84,4 +84,10 @@ public class SysUserDTO implements Serializable {
     @Schema(description = "部门名称")
     private String deptName;
 
+    @Schema(description = "所属租户ID")
+    private String tenantId;
+
+    @Schema(description = "租户内角色")
+    private String tenantRole;
+
 }

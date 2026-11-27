@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import xiaozhi.common.tenant.TenantContext;
 import xiaozhi.modules.knowledge.service.KnowledgeFilesService;
 
 /**
@@ -31,7 +32,7 @@ public class DocumentStatusSyncTask {
     public void syncRunningDocuments() {
         try {
             // log.debug("开始执行文档状态同步任务...");
-            knowledgeFilesService.syncRunningDocuments();
+            TenantContext.runAsSystem(knowledgeFilesService::syncRunningDocuments);
         } catch (Exception e) {
             log.error("文档状态同步任务异常", e);
         }

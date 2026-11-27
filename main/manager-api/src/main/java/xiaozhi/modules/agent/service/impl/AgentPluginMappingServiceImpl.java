@@ -15,6 +15,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import xiaozhi.common.utils.JsonUtils;
 import xiaozhi.modules.agent.dao.AgentPluginMappingMapper;
+import xiaozhi.modules.agent.dao.AgentDao;
+import xiaozhi.modules.agent.entity.AgentEntity;
 import xiaozhi.modules.agent.entity.AgentPluginMapping;
 import xiaozhi.modules.agent.service.AgentPluginMappingService;
 import xiaozhi.modules.knowledge.entity.KnowledgeBaseEntity;
@@ -32,6 +34,7 @@ import xiaozhi.modules.model.service.ModelConfigService;
 public class AgentPluginMappingServiceImpl extends CrudRepository<AgentPluginMappingMapper, AgentPluginMapping>
         implements AgentPluginMappingService {
     private final AgentPluginMappingMapper agentPluginMappingMapper;
+    private final AgentDao agentDao;
     private final KnowledgeBaseService knowledgeBaseService;
     private final ModelConfigService modelConfigService;
 
@@ -40,12 +43,16 @@ public class AgentPluginMappingServiceImpl extends CrudRepository<AgentPluginMap
         List<AgentPluginMapping> list = agentPluginMappingMapper.selectPluginsByAgentId(agentId);
         Map<String, List<KnowledgeBaseEntity>> knowledgeBaseMap = new HashMap<>();
         Map<String, ModelConfigEntity> modelConfigMap = new HashMap<>();
+        AgentEntity agent = agentDao.selectById(agentId);
+        String agentTenantId = agent == null ? null : agent.getTenantId();
         for (int i = list.size() - 1; i >= 0; i--) {
             AgentPluginMapping mapping = list.get(i);
             if (StringUtils.isBlank(mapping.getProviderCode())) {
                 // 查询知识库插件参数
                 KnowledgeBaseEntity knowledgeBaseEntity = knowledgeBaseService.selectById(mapping.getPluginId());
-                if (knowledgeBaseEntity == null) {
+                if (knowledgeBaseEntity == null
+                        || agentTenantId == null
+                        || !agentTenantId.equals(knowledgeBaseEntity.getTenantId())) {
                     list.remove(i);
                     continue;
                 }

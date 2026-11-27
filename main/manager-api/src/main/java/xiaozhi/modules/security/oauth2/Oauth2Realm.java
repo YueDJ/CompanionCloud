@@ -28,6 +28,8 @@ import xiaozhi.modules.security.entity.SysUserTokenEntity;
 import xiaozhi.modules.security.service.ShiroService;
 import xiaozhi.modules.sys.entity.SysUserEntity;
 import xiaozhi.modules.sys.enums.SuperAdminEnum;
+import xiaozhi.modules.tenant.dao.TenantDao;
+import xiaozhi.modules.tenant.entity.TenantEntity;
 
 /**
  * 认证
@@ -39,6 +41,9 @@ public class Oauth2Realm extends AuthorizingRealm {
     @Lazy
     @Resource
     private ShiroService shiroService;
+    @Lazy
+    @Resource
+    private TenantDao tenantDao;
 
     private static final Logger logger = LoggerFactory.getLogger(Oauth2Realm.class);
 
@@ -99,6 +104,16 @@ public class Oauth2Realm extends AuthorizingRealm {
 
         if (userDetail.getStatus() == 0) {
             throw new LockedAccountException(MessageUtils.getMessage(ErrorCode.ACCOUNT_LOCK));
+        }
+
+        if (userDetail.getSuperAdmin() != SuperAdminEnum.YES.value()) {
+            if (userDetail.getTenantId() == null || userDetail.getTenantId().isBlank()) {
+                throw new LockedAccountException(MessageUtils.getMessage(ErrorCode.TENANT_NOT_ASSIGNED));
+            }
+            TenantEntity tenant = tenantDao.selectById(userDetail.getTenantId());
+            if (tenant == null || !Integer.valueOf(1).equals(tenant.getStatus())) {
+                throw new LockedAccountException(MessageUtils.getMessage(ErrorCode.TENANT_NOT_FOUND));
+            }
         }
 
         SimpleAuthenticationInfo info = new SimpleAuthenticationInfo(userDetail, accessToken, getName());

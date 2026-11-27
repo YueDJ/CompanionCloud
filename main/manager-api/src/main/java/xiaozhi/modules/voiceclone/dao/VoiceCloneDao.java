@@ -15,12 +15,11 @@ import xiaozhi.modules.voiceclone.entity.VoiceCloneEntity;
 @Mapper
 public interface VoiceCloneDao extends BaseMapper<VoiceCloneEntity> {
     /**
-     * 获取用户训练成功的音色列表
+     * 获取当前租户训练成功的音色列表
      * 
      * @param modelId 模型ID
-     * @param userId  用户ID
      * @return 训练成功的音色列表
      */
-    List<VoiceDTO> getTrainSuccess(String modelId, Long userId);
+    List<VoiceDTO> getTrainSuccess(String modelId);
 
 }

@@ -27,6 +27,7 @@ import xiaozhi.common.page.PageData;
 import xiaozhi.common.redis.RedisKeys;
 import xiaozhi.common.redis.RedisUtils;
 import xiaozhi.common.service.impl.BaseServiceImpl;
+import xiaozhi.common.tenant.TenantContext;
 import xiaozhi.common.user.UserDetail;
 import xiaozhi.common.utils.ConvertUtils;
 import xiaozhi.common.utils.JsonUtils;
@@ -53,6 +54,8 @@ import xiaozhi.modules.agent.vo.AgentInfoVO;
 import xiaozhi.modules.correctword.service.CorrectWordFileService;
 import xiaozhi.modules.device.entity.DeviceEntity;
 import xiaozhi.modules.device.service.DeviceService;
+import xiaozhi.modules.knowledge.entity.KnowledgeBaseEntity;
+import xiaozhi.modules.knowledge.service.KnowledgeBaseService;
 import xiaozhi.modules.model.dto.ModelProviderDTO;
 import xiaozhi.modules.model.dto.VoiceDTO;
 import xiaozhi.modules.model.entity.ModelConfigEntity;
@@ -61,6 +64,9 @@ import xiaozhi.modules.model.service.ModelProviderService;
 import xiaozhi.modules.security.user.SecurityUser;
 import xiaozhi.modules.sys.enums.SuperAdminEnum;
 import xiaozhi.modules.timbre.service.TimbreService;
+import xiaozhi.modules.tenant.service.TenantAccessGuard;
+import xiaozhi.modules.voiceclone.entity.VoiceCloneEntity;
+import xiaozhi.modules.voiceclone.service.VoiceCloneService;
 
 @Service
 @AllArgsConstructor
@@ -79,6 +85,9 @@ public class AgentServiceImpl extends BaseServiceImpl<AgentDao, AgentEntity> imp
     private final AgentTagService agentTagService;
     private final CorrectWordFileService correctWordFileService;
     private final AgentSnapshotService agentSnapshotService;
+    private final TenantAccessGuard tenantAccessGuard;
+    private final KnowledgeBaseService knowledgeBaseService;
+    private final VoiceCloneService voiceCloneService;
 
     @Override
     public PageData<AgentEntity> adminAgentList(Map<String, Object> params) {
@@ -153,7 +162,8 @@ public class AgentServiceImpl extends BaseServiceImpl<AgentDao, AgentEntity> imp
         if (isCurrentUserSuperAdmin()) {
             return true;
         }
-        return userId != null && userId.equals(agent.getUserId());
+        String tenantId = TenantContext.getTenantId();
+        return tenantId != null && tenantId.equals(agent.getTenantId());
     }
 
     private void requireAgentPermission(AgentEntity agent, Long userId) {
@@ -169,7 +179,8 @@ public class AgentServiceImpl extends BaseServiceImpl<AgentDao, AgentEntity> imp
         if (isCurrentUserSuperAdmin()) {
             return true;
         }
-        return userId != null && userId.equals(device.getUserId());
+        String tenantId = TenantContext.getTenantId();
+        return tenantId != null && tenantId.equals(device.getTenantId());
     }
 
     private void requireDevicePermission(DeviceEntity device, Long userId) {
@@ -228,7 +239,8 @@ public class AgentServiceImpl extends BaseServiceImpl<AgentDao, AgentEntity> imp
     @Override
     public List<AgentDTO> getUserAgents(Long userId, String keyword, String searchType) {
         QueryWrapper<AgentEntity> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("user_id", userId).orderByDesc("created_at");
+        // 租户范围由 MyBatis TenantLineInnerInterceptor 自动注入，user_id 只表示负责人。
+        queryWrapper.orderByDesc("created_at");
 
         if (StringUtils.isNotBlank(keyword)) {
             queryWrapper.and(w -> {
@@ -375,6 +387,15 @@ public class AgentServiceImpl extends BaseServiceImpl<AgentDao, AgentEntity> imp
 
         // 锁定后查询现有实体和关联配置
         AgentEntity existingEntity = this.getAgentById(agentId);
+        String tenantId = existingEntity.getTenantId();
+        if (dto.getTtsVoiceId() != null) {
+            requireVoiceAccessible(dto.getTtsVoiceId(), tenantId);
+        }
+        if (dto.getFunctions() != null) {
+            for (AgentUpdateDTO.FunctionInfo function : dto.getFunctions()) {
+                requirePluginAccessible(function.getPluginId(), tenantId);
+            }
+        }
         if (createSnapshot) {
             int currentVersionNo = agentSnapshotService.getCurrentVersionNo(agentId);
             agentSnapshotService.createSnapshot(agentId, currentVersionNo == 0 ? "initial" : "current");
@@ -590,6 +611,7 @@ public class AgentServiceImpl extends BaseServiceImpl<AgentDao, AgentEntity> imp
     @Override
     @Transactional(rollbackFor = Exception.class)
     public String createAgent(AgentCreateDTO dto) {
+        tenantAccessGuard.requireResourceManager();
         // 转换为实体
         AgentEntity entity = ConvertUtils.sourceToTarget(dto, AgentEntity.class);
 
@@ -657,6 +679,9 @@ public class AgentServiceImpl extends BaseServiceImpl<AgentDao, AgentEntity> imp
         // 设置用户ID和创建者信息
         UserDetail user = SecurityUser.getUser();
         entity.setUserId(user.getId());
+        String tenantId = tenantAccessGuard.requireMember();
+        entity.setTenantId(tenantId);
+        requireVoiceAccessible(entity.getTtsVoiceId(), tenantId);
         entity.setCreator(user.getId());
         entity.setCreatedAt(new Date());
 
@@ -713,6 +738,29 @@ public class AgentServiceImpl extends BaseServiceImpl<AgentDao, AgentEntity> imp
             return llmConfigs.get(0).getId();
         } catch (Exception e) {
             return null;
+        }
+    }
+
+    private void requireVoiceAccessible(String voiceId, String tenantId) {
+        if (StringUtils.isBlank(voiceId) || timbreModelService.get(voiceId) != null) {
+            return;
+        }
+        VoiceCloneEntity voiceClone = voiceCloneService.selectById(voiceId);
+        if (voiceClone == null || !tenantId.equals(voiceClone.getTenantId())) {
+            throw new RenException(ErrorCode.VOICE_RESOURCE_NO_PERMISSION);
+        }
+    }
+
+    private void requirePluginAccessible(String pluginId, String tenantId) {
+        if (StringUtils.isBlank(pluginId)) {
+            throw new RenException(ErrorCode.MODEL_PROVIDER_NOT_EXIST);
+        }
+        if (modelProviderService.getById(pluginId) != null) {
+            return;
+        }
+        KnowledgeBaseEntity knowledgeBase = knowledgeBaseService.selectById(pluginId);
+        if (knowledgeBase == null || !tenantId.equals(knowledgeBase.getTenantId())) {
+            throw new RenException(ErrorCode.NO_PERMISSION);
         }
     }
 

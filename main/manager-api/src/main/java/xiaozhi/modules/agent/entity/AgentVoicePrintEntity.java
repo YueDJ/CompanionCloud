@@ -28,6 +28,10 @@ public class AgentVoicePrintEntity {
      */
     private String agentId;
     /**
+     * 所属租户ID
+     */
+    private String tenantId;
+    /**
      * 关联的音频id
      */
     private String audioId;
