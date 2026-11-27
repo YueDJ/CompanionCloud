@@ -33,6 +33,7 @@ import xiaozhi.modules.sys.enums.SuperAdminEnum;
 import xiaozhi.modules.sys.service.SysParamsService;
 import xiaozhi.modules.sys.service.SysUserService;
 import xiaozhi.modules.sys.vo.AdminPageUserVO;
+import xiaozhi.modules.tenant.service.TenantService;
 
 /**
  * 系统用户
@@ -47,6 +48,8 @@ public class SysUserServiceImpl extends BaseServiceImpl<SysUserDao, SysUserEntit
     private final AgentService agentService;
 
     private final SysParamsService sysParamsService;
+
+    private final TenantService tenantService;
 
     @Override
     public SysUserDTO getByUsername(String username) {
@@ -91,6 +94,11 @@ public class SysUserServiceImpl extends BaseServiceImpl<SysUserDao, SysUserEntit
         entity.setStatus(1);
 
         insert(entity);
+
+        String tenantId = tenantService.createPersonalTenant(entity.getId(), entity.getUsername());
+        entity.setTenantId(tenantId);
+        entity.setTenantRole("owner");
+        updateById(entity);
     }
 
     @Override

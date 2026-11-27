@@ -31,6 +31,7 @@ import xiaozhi.common.utils.Result;
 import xiaozhi.modules.correctword.dto.CorrectWordFileCreateDTO;
 import xiaozhi.modules.correctword.service.CorrectWordFileService;
 import xiaozhi.modules.correctword.vo.CorrectWordFileVO;
+import xiaozhi.modules.tenant.service.TenantAccessGuard;
 
 @RestController
 @RequestMapping("/correct-word")
@@ -39,11 +40,13 @@ import xiaozhi.modules.correctword.vo.CorrectWordFileVO;
 public class CorrectWordController {
 
     private final CorrectWordFileService correctWordFileService;
+    private final TenantAccessGuard tenantAccessGuard;
 
     @PostMapping("/file")
     @Operation(summary = "创建替换词文件")
     @RequiresPermissions("sys:role:normal")
     public Result<CorrectWordFileVO> createFile(@Valid @RequestBody CorrectWordFileCreateDTO dto) {
+        tenantAccessGuard.requireResourceManager();
         CorrectWordFileVO vo = correctWordFileService.createFile(dto);
         return new Result<CorrectWordFileVO>().ok(vo);
     }
@@ -52,6 +55,7 @@ public class CorrectWordController {
     @Operation(summary = "修改替换词文件")
     @RequiresPermissions("sys:role:normal")
     public Result<Void> updateFile(@PathVariable String fileId, @Valid @RequestBody CorrectWordFileCreateDTO dto) {
+        tenantAccessGuard.requireResourceManager();
         correctWordFileService.updateFile(fileId, dto);
         return new Result<>();
     }
@@ -99,6 +103,7 @@ public class CorrectWordController {
     @Operation(summary = "删除替换词文件")
     @RequiresPermissions("sys:role:normal")
     public Result<Void> deleteFile(@PathVariable String fileId) {
+        tenantAccessGuard.requireResourceManager();
         correctWordFileService.deleteFile(fileId);
         return new Result<>();
     }
@@ -107,6 +112,7 @@ public class CorrectWordController {
     @Operation(summary = "批量删除替换词文件")
     @RequiresPermissions("sys:role:normal")
     public Result<Void> batchDeleteFiles(@RequestBody List<String> fileIds) {
+        tenantAccessGuard.requireResourceManager();
         if (fileIds == null || fileIds.isEmpty()) {
             return new Result<>();
         }

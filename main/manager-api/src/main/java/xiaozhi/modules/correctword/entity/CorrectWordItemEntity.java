@@ -24,4 +24,7 @@ public class CorrectWordItemEntity {
 
     @Schema(description = "替换词")
     private String targetWord;
+
+    @Schema(description = "所属租户ID")
+    private String tenantId;
 }

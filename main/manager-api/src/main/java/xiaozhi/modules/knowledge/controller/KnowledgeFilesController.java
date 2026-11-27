@@ -26,6 +26,7 @@ import xiaozhi.modules.knowledge.dto.document.RetrievalDTO;
 import xiaozhi.modules.knowledge.service.KnowledgeBaseService;
 import xiaozhi.modules.knowledge.service.KnowledgeFilesService;
 import xiaozhi.modules.security.user.SecurityUser;
+import xiaozhi.modules.tenant.service.TenantAccessGuard;
 
 @AllArgsConstructor
 @RestController
@@ -35,6 +36,7 @@ public class KnowledgeFilesController {
 
     private final KnowledgeFilesService knowledgeFilesService;
     private final KnowledgeBaseService knowledgeBaseService;
+    private final TenantAccessGuard tenantAccessGuard;
 
     /**
      * 验证当前用户是否有权限操作指定知识库
@@ -42,16 +44,9 @@ public class KnowledgeFilesController {
      * @param datasetId 知识库ID
      */
     private void validateKnowledgeBasePermission(String datasetId) {
-        // 获取当前登录用户ID
-        Long currentUserId = SecurityUser.getUserId();
-
         // 获取知识库信息
         KnowledgeBaseDTO knowledgeBase = knowledgeBaseService.getByDatasetId(datasetId);
-
-        // 检查权限：用户只能操作自己创建的知识库
-        if (knowledgeBase.getCreator() == null || !knowledgeBase.getCreator().equals(currentUserId)) {
-            throw new RenException(ErrorCode.NO_PERMISSION);
-        }
+        tenantAccessGuard.requireMember();
     }
 
     @GetMapping("/documents")
@@ -104,6 +99,7 @@ public class KnowledgeFilesController {
             @RequestParam(required = false) String metaFields,
             @RequestParam(required = false) String parserConfig) {
 
+        tenantAccessGuard.requireResourceManager();
         // 验证知识库权限
         validateKnowledgeBasePermission(datasetId);
 
@@ -119,6 +115,7 @@ public class KnowledgeFilesController {
     @RequiresPermissions("sys:role:normal")
     public Result<Void> delete(@PathVariable("dataset_id") String datasetId,
             @RequestBody DocumentDTO.BatchIdReq req) {
+        tenantAccessGuard.requireResourceManager();
         // 验证知识库权限
         validateKnowledgeBasePermission(datasetId);
 
@@ -131,6 +128,7 @@ public class KnowledgeFilesController {
     @RequiresPermissions("sys:role:normal")
     public Result<Void> deleteSingle(@PathVariable("dataset_id") String datasetId,
             @PathVariable("document_id") String documentId) {
+        tenantAccessGuard.requireResourceManager();
         // 验证知识库权限
         validateKnowledgeBasePermission(datasetId);
 
@@ -145,6 +143,7 @@ public class KnowledgeFilesController {
     @RequiresPermissions("sys:role:normal")
     public Result<Void> parseDocuments(@PathVariable("dataset_id") String datasetId,
             @RequestBody Map<String, List<String>> requestBody) {
+        tenantAccessGuard.requireResourceManager();
         // 验证知识库权限
         validateKnowledgeBasePermission(datasetId);
 

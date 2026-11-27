@@ -37,6 +37,9 @@ public class VoiceCloneEntity {
     @Schema(description = "用户 ID（关联用户表）")
     private Long userId;
 
+    @Schema(description = "所属租户ID")
+    private String tenantId;
+
     @Schema(description = "声音")
     private byte[] voice;
 

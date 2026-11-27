@@ -48,6 +48,7 @@ import xiaozhi.common.page.PageData;
 import xiaozhi.common.redis.RedisKeys;
 import xiaozhi.common.redis.RedisUtils;
 import xiaozhi.common.service.impl.BaseServiceImpl;
+import xiaozhi.common.tenant.TenantContext;
 import xiaozhi.common.user.UserDetail;
 import xiaozhi.common.utils.ConvertUtils;
 import xiaozhi.common.utils.DateUtils;
@@ -57,6 +58,7 @@ import xiaozhi.modules.device.dto.DeviceManualAddDTO;
 import xiaozhi.modules.device.dto.DevicePageUserDTO;
 import xiaozhi.modules.device.dto.DeviceReportReqDTO;
 import xiaozhi.modules.device.dto.DeviceReportRespDTO;
+import xiaozhi.modules.device.dto.DeviceUpdateDTO;
 import xiaozhi.modules.device.entity.DeviceEntity;
 import xiaozhi.modules.device.entity.OtaEntity;
 import xiaozhi.modules.device.service.DeviceAddressBookService;
@@ -66,6 +68,9 @@ import xiaozhi.modules.device.vo.UserShowDeviceListVO;
 import xiaozhi.modules.security.user.SecurityUser;
 import xiaozhi.modules.sys.service.SysParamsService;
 import xiaozhi.modules.sys.service.SysUserUtilService;
+import xiaozhi.modules.tenant.service.TenantAccessGuard;
+import xiaozhi.modules.agent.dao.AgentDao;
+import xiaozhi.modules.agent.entity.AgentEntity;
 
 @Slf4j
 @Service
@@ -78,27 +83,36 @@ public class DeviceServiceImpl extends BaseServiceImpl<DeviceDao, DeviceEntity> 
     private final RedisUtils redisUtils;
     private final OtaService otaService;
     private final DeviceAddressBookService deviceAddressBookService;
+    private final AgentDao agentDao;
+    private final TenantAccessGuard tenantAccessGuard;
 
     @Async
     public void updateDeviceConnectionInfo(String agentId, String deviceId, String appVersion) {
-        try {
-            DeviceEntity device = new DeviceEntity();
-            device.setId(deviceId);
-            device.setLastConnectedAt(new Date());
-            if (StringUtils.isNotBlank(appVersion)) {
-                device.setAppVersion(appVersion);
+        TenantContext.runAsSystem(() -> {
+            try {
+                DeviceEntity device = new DeviceEntity();
+                device.setId(deviceId);
+                device.setLastConnectedAt(new Date());
+                if (StringUtils.isNotBlank(appVersion)) {
+                    device.setAppVersion(appVersion);
+                }
+                deviceDao.updateById(device);
+                if (StringUtils.isNotBlank(agentId)) {
+                    redisUtils.set(RedisKeys.getAgentDeviceLastConnectedAtById(agentId), new Date());
+                }
+            } catch (Exception e) {
+                log.error("异步更新设备连接信息失败", e);
             }
-            deviceDao.updateById(device);
-            if (StringUtils.isNotBlank(agentId)) {
-                redisUtils.set(RedisKeys.getAgentDeviceLastConnectedAtById(agentId), new Date());
-            }
-        } catch (Exception e) {
-            log.error("异步更新设备连接信息失败", e);
-        }
+        });
     }
 
     @Override
     public Boolean deviceActivation(String agentId, String activationCode) {
+        tenantAccessGuard.requireResourceManager();
+        AgentEntity agent = agentDao.selectById(agentId);
+        if (agent == null) {
+            throw new RenException(ErrorCode.AGENT_NOT_FOUND);
+        }
         if (StringUtils.isBlank(activationCode)) {
             throw new RenException(ErrorCode.ACTIVATION_CODE_EMPTY);
         }
@@ -136,6 +150,7 @@ public class DeviceServiceImpl extends BaseServiceImpl<DeviceDao, DeviceEntity> 
         deviceEntity.setId(deviceId);
         deviceEntity.setBoard(board);
         deviceEntity.setAgentId(agentId);
+        deviceEntity.setTenantId(agent.getTenantId());
         deviceEntity.setAppVersion(appVersion);
         deviceEntity.setMacAddress(macAddress);
         deviceEntity.setUserId(user.getId());
@@ -284,7 +299,6 @@ public class DeviceServiceImpl extends BaseServiceImpl<DeviceDao, DeviceEntity> 
     @Override
     public List<DeviceEntity> getUserDevices(Long userId, String agentId) {
         QueryWrapper<DeviceEntity> wrapper = new QueryWrapper<>();
-        wrapper.eq("user_id", userId);
         wrapper.eq("agent_id", agentId);
         return baseDao.selectList(wrapper);
     }
@@ -319,7 +333,8 @@ public class DeviceServiceImpl extends BaseServiceImpl<DeviceDao, DeviceEntity> 
         // 后面删通讯录那步是按 mac_address 删的，不看 user_id。
         // 设备本身因为带了 user_id 条件删不掉，通讯录却会照删不误，
         // 任意登录用户知道对方的设备 id 就能把对方整本通讯录清空
-        if (userId == null || device.getUserId() == null || !device.getUserId().equals(userId)) {
+        String tenantId = TenantContext.getTenantId();
+        if (StringUtils.isBlank(tenantId) || !tenantId.equals(device.getTenantId())) {
             return;
         }
         String macAddress = device.getMacAddress();
@@ -329,7 +344,6 @@ public class DeviceServiceImpl extends BaseServiceImpl<DeviceDao, DeviceEntity> 
         }
 
         UpdateWrapper<DeviceEntity> wrapper = new UpdateWrapper<>();
-        wrapper.eq("user_id", userId);
         wrapper.eq("id", deviceId);
         baseDao.delete(wrapper);
 
@@ -401,9 +415,11 @@ public class DeviceServiceImpl extends BaseServiceImpl<DeviceDao, DeviceEntity> 
         if (StringUtils.isBlank(macAddress)) {
             return null;
         }
-        QueryWrapper<DeviceEntity> wrapper = new QueryWrapper<>();
-        wrapper.eq("mac_address", macAddress);
-        return baseDao.selectOne(wrapper);
+        return TenantContext.callAsSystem(() -> {
+            QueryWrapper<DeviceEntity> wrapper = new QueryWrapper<>();
+            wrapper.eq("mac_address", macAddress);
+            return baseDao.selectOne(wrapper);
+        });
     }
 
     @Override
@@ -423,7 +439,8 @@ public class DeviceServiceImpl extends BaseServiceImpl<DeviceDao, DeviceEntity> 
         UserDetail user = SecurityUser.getUser();
         // getUser() 在取不到 subject、principal 时返回的是空对象，不是 null，
         // 所以这里不会拿到 null。匿名调用走的就是空对象那一条，id 是空的，比不上
-        if (device.getUserId() == null || !device.getUserId().equals(user.getId())) {
+        String tenantId = TenantContext.getTenantId();
+        if (StringUtils.isBlank(tenantId) || !tenantId.equals(device.getTenantId())) {
             return null;
         }
         return device;
@@ -578,10 +595,17 @@ public class DeviceServiceImpl extends BaseServiceImpl<DeviceDao, DeviceEntity> 
 
     @Override
     public void manualAddDevice(Long userId, DeviceManualAddDTO dto) {
+        tenantAccessGuard.requireResourceManager();
+        AgentEntity agent = agentDao.selectById(dto.getAgentId());
+        if (agent == null) {
+            throw new RenException(ErrorCode.AGENT_NOT_FOUND);
+        }
         // 检查mac是否已存在
-        QueryWrapper<DeviceEntity> wrapper = new QueryWrapper<>();
-        wrapper.eq("mac_address", dto.getMacAddress());
-        DeviceEntity exist = baseDao.selectOne(wrapper);
+        DeviceEntity exist = TenantContext.callAsSystem(() -> {
+            QueryWrapper<DeviceEntity> wrapper = new QueryWrapper<>();
+            wrapper.eq("mac_address", dto.getMacAddress());
+            return baseDao.selectOne(wrapper);
+        });
         if (exist != null) {
             throw new RenException(ErrorCode.MAC_ADDRESS_ALREADY_EXISTS);
         }
@@ -590,6 +614,7 @@ public class DeviceServiceImpl extends BaseServiceImpl<DeviceDao, DeviceEntity> 
         entity.setId(dto.getMacAddress());
         entity.setUserId(userId);
         entity.setAgentId(dto.getAgentId());
+        entity.setTenantId(agent.getTenantId());
         entity.setBoard(dto.getBoard());
         entity.setAppVersion(dto.getAppVersion());
         entity.setMacAddress(dto.getMacAddress());
@@ -609,7 +634,6 @@ public class DeviceServiceImpl extends BaseServiceImpl<DeviceDao, DeviceEntity> 
     public List<DeviceEntity> searchDevicesByMacAddress(String macAddress, Long userId) {
         QueryWrapper<DeviceEntity> wrapper = new QueryWrapper<>();
         wrapper.like("mac_address", macAddress);
-        wrapper.eq("user_id", userId);
         return deviceDao.selectList(wrapper);
     }
 
@@ -741,7 +765,7 @@ public class DeviceServiceImpl extends BaseServiceImpl<DeviceDao, DeviceEntity> 
 
         // 检查设备是否属于当前用户
         UserDetail user = SecurityUser.getUser();
-        if (!device.getUserId().equals(user.getId())) {
+        if (!TenantContext.requireTenantId().equals(device.getTenantId())) {
             return null;
         }
 
@@ -841,7 +865,7 @@ public class DeviceServiceImpl extends BaseServiceImpl<DeviceDao, DeviceEntity> 
 
         // 检查设备是否属于当前用户
         UserDetail user = SecurityUser.getUser();
-        if (!device.getUserId().equals(user.getId())) {
+        if (!TenantContext.requireTenantId().equals(device.getTenantId())) {
             return null;
         }
 
@@ -909,5 +933,30 @@ public class DeviceServiceImpl extends BaseServiceImpl<DeviceDao, DeviceEntity> 
             }
         }
         return null;
+    }
+
+    @Override
+    public void updateDevice(String deviceId, DeviceUpdateDTO dto) {
+        tenantAccessGuard.requireResourceManager();
+        DeviceEntity device = baseDao.selectById(deviceId);
+        if (device == null) {
+            throw new RenException(ErrorCode.DEVICE_NOT_EXIST);
+        }
+        if (dto.getAutoUpdate() != null) {
+            device.setAutoUpdate(dto.getAutoUpdate());
+        }
+        if (dto.getAlias() != null) {
+            device.setAlias(dto.getAlias());
+        }
+        if (StringUtils.isNotBlank(dto.getAgentId())) {
+            AgentEntity agent = agentDao.selectById(dto.getAgentId());
+            if (agent == null || !device.getTenantId().equals(agent.getTenantId())) {
+                throw new RenException(ErrorCode.NO_PERMISSION);
+            }
+            device.setAgentId(agent.getId());
+        }
+        device.setUpdater(SecurityUser.getUserId());
+        device.setUpdateDate(new Date());
+        baseDao.updateById(device);
     }
 }

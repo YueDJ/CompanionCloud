@@ -12,6 +12,8 @@ import static org.mockito.Mockito.when;
 
 import java.util.List;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
@@ -19,6 +21,7 @@ import org.mockito.MockedStatic;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 
 import xiaozhi.common.redis.RedisUtils;
+import xiaozhi.common.tenant.TenantContext;
 import xiaozhi.common.user.UserDetail;
 import xiaozhi.modules.device.dao.DeviceDao;
 import xiaozhi.modules.device.entity.DeviceEntity;
@@ -34,6 +37,18 @@ class DeviceServiceImplTest {
     private static final String MAC = "00:11:22:33:44:55";
     private static final long USER_ID = 1L;
     private static final long OTHER_USER_ID = 2L;
+    private static final String TENANT_ID = "tenant-a";
+    private static final String OTHER_TENANT_ID = "tenant-b";
+
+    @BeforeEach
+    void setTenant() {
+        TenantContext.setTenantId(TENANT_ID);
+    }
+
+    @AfterEach
+    void clearTenant() {
+        TenantContext.clear();
+    }
 
     @Test
     @DisplayName("设备属于当前用户时返回设备")
@@ -49,9 +64,24 @@ class DeviceServiceImplTest {
     }
 
     @Test
-    @DisplayName("设备属于他人时按查不到处理")
-    void deviceOwnedByAnotherUserIsHidden() {
-        DeviceServiceImpl service = serviceWithDeviceDao(daoReturning(device(OTHER_USER_ID)));
+    @DisplayName("同租户其他用户的设备按租户共享规则返回")
+    void deviceOwnedByAnotherUserInSameTenantIsReturned() {
+        DeviceEntity device = device(OTHER_USER_ID);
+        DeviceServiceImpl service = serviceWithDeviceDao(daoReturning(device));
+
+        try (MockedStatic<SecurityUser> securityUser = mockStatic(SecurityUser.class)) {
+            securityUser.when(SecurityUser::getUser).thenReturn(user(USER_ID));
+
+            assertSame(device, service.getOwnedDeviceByMacAddress(MAC));
+        }
+    }
+
+    @Test
+    @DisplayName("其他租户的设备按查不到处理")
+    void deviceOwnedByAnotherTenantIsHidden() {
+        DeviceEntity device = device(OTHER_USER_ID, "device-other-tenant");
+        device.setTenantId(OTHER_TENANT_ID);
+        DeviceServiceImpl service = serviceWithDeviceDao(daoReturning(device));
 
         try (MockedStatic<SecurityUser> securityUser = mockStatic(SecurityUser.class)) {
             securityUser.when(SecurityUser::getUser).thenReturn(user(USER_ID));
@@ -75,7 +105,9 @@ class DeviceServiceImplTest {
     @Test
     @DisplayName("设备没有归属人时按查不到处理")
     void unboundDeviceIsHidden() {
-        DeviceServiceImpl service = serviceWithDeviceDao(daoReturning(device(null)));
+        DeviceEntity device = device(null);
+        device.setTenantId(null);
+        DeviceServiceImpl service = serviceWithDeviceDao(daoReturning(device));
 
         try (MockedStatic<SecurityUser> securityUser = mockStatic(SecurityUser.class)) {
             securityUser.when(SecurityUser::getUser).thenReturn(user(USER_ID));
@@ -92,6 +124,7 @@ class DeviceServiceImplTest {
         // 匿名调用的实际形态：getUser() 返回空对象，id 是空的，不是返回 null
         try (MockedStatic<SecurityUser> securityUser = mockStatic(SecurityUser.class)) {
             securityUser.when(SecurityUser::getUser).thenReturn(new UserDetail());
+            TenantContext.clear();
 
             assertNull(service.getOwnedDeviceByMacAddress(MAC));
         }
@@ -126,10 +159,26 @@ class DeviceServiceImplTest {
     }
 
     @Test
-    @DisplayName("解绑别人的设备时什么都不删，通讯录不能跟着没")
-    void unbindAnotherUsersDeviceDeletesNothing() {
+    @DisplayName("同租户管理员可解绑其他用户绑定的设备")
+    void unbindDeviceOwnedByAnotherUserInSameTenant() {
         DeviceDao dao = mock(DeviceDao.class);
         when(dao.selectById("device-1")).thenReturn(device(OTHER_USER_ID, "device-1"));
+        DeviceAddressBookService addressBookService = mock(DeviceAddressBookService.class);
+        DeviceServiceImpl service = serviceWithDao(dao, addressBookService);
+
+        service.unbindDevice(USER_ID, "device-1");
+
+        verify(dao).delete(any(UpdateWrapper.class));
+        verify(addressBookService).deleteByMacAddresses(List.of(MAC));
+    }
+
+    @Test
+    @DisplayName("跨租户解绑时什么都不删")
+    void unbindDeviceFromAnotherTenantDeletesNothing() {
+        DeviceDao dao = mock(DeviceDao.class);
+        DeviceEntity device = device(OTHER_USER_ID, "device-1");
+        device.setTenantId(OTHER_TENANT_ID);
+        when(dao.selectById("device-1")).thenReturn(device);
         DeviceAddressBookService addressBookService = mock(DeviceAddressBookService.class);
         DeviceServiceImpl service = serviceWithDao(dao, addressBookService);
 
@@ -143,7 +192,7 @@ class DeviceServiceImplTest {
         // baseDao 由父类持有，子类内部赋给 this，测试类自己碰不到它
         return new DeviceServiceImpl(
                 dao, mock(SysUserUtilService.class), mock(SysParamsService.class),
-                mock(RedisUtils.class), mock(OtaService.class), addressBookService) {
+                mock(RedisUtils.class), mock(OtaService.class), addressBookService, null, null) {
             {
                 this.baseDao = dao;
             }
@@ -173,12 +222,14 @@ class DeviceServiceImplTest {
         entity.setId(id);
         entity.setMacAddress(MAC);
         entity.setUserId(userId);
+        entity.setTenantId(TENANT_ID);
         return entity;
     }
 
     private UserDetail user(long id) {
         UserDetail user = new UserDetail();
         user.setId(id);
+        user.setTenantId(TENANT_ID);
         return user;
     }
 }

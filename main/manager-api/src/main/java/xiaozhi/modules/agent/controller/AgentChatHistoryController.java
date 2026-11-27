@@ -30,6 +30,7 @@ import xiaozhi.common.exception.RenException;
 import xiaozhi.common.page.PageData;
 import xiaozhi.common.redis.RedisKeys;
 import xiaozhi.common.redis.RedisUtils;
+import xiaozhi.common.tenant.TenantContext;
 import xiaozhi.common.user.UserDetail;
 import xiaozhi.common.utils.DateUtils;
 import xiaozhi.common.utils.MessageUtils;
@@ -118,8 +119,8 @@ public class AgentChatHistoryController {
             String agentId = parts[0];
             String sessionId = parts[1];
 
-            // 执行下载
-            downloadChatHistory(agentId, List.of(sessionId), response);
+            // 一次性下载链接在创建前已完成租户权限校验
+            TenantContext.runAsSystem(() -> downloadChatHistory(agentId, List.of(sessionId), response));
         } finally {
             // 下载完成后删除UUID，防止盗刷
             redisUtils.delete(RedisKeys.getChatHistoryKey(uuid));
@@ -151,39 +152,41 @@ public class AgentChatHistoryController {
             String agentId = parts[0];
             String sessionId = parts[1];
 
-            // 获取所有会话列表
-            Map<String, Object> params = Map.of(
-                    "agentId", agentId,
-                    Constant.PAGE, 1,
-                    Constant.LIMIT, 1000 // 获取足够多的会话
-            );
-            PageData<AgentChatSessionDTO> sessionPage = agentChatHistoryService.getSessionListByAgentId(params);
-            List<AgentChatSessionDTO> allSessions = sessionPage.getList();
+            TenantContext.runAsSystem(() -> {
+                // 获取所有会话列表
+                Map<String, Object> params = Map.of(
+                        "agentId", agentId,
+                        Constant.PAGE, 1,
+                        Constant.LIMIT, 1000 // 获取足够多的会话
+                );
+                PageData<AgentChatSessionDTO> sessionPage = agentChatHistoryService.getSessionListByAgentId(params);
+                List<AgentChatSessionDTO> allSessions = sessionPage.getList();
 
-            // 查找当前会话在列表中的位置
-            int currentIndex = -1;
-            for (int i = 0; i < allSessions.size(); i++) {
-                if (allSessions.get(i).getSessionId().equals(sessionId)) {
-                    currentIndex = i;
-                    break;
+                // 查找当前会话在列表中的位置
+                int currentIndex = -1;
+                for (int i = 0; i < allSessions.size(); i++) {
+                    if (allSessions.get(i).getSessionId().equals(sessionId)) {
+                        currentIndex = i;
+                        break;
+                    }
                 }
-            }
 
-            // 如果找到了当前会话，收集当前会话及前20条会话ID
-            List<String> sessionIdsToDownload = new ArrayList<>();
-            if (currentIndex != -1) {
-                // 从当前会话开始，向后（数组后面）取最多20条会话（包括当前会话）
-                int endIndex = Math.min(allSessions.size() - 1, currentIndex + 20); // 确保不越界
-                for (int i = currentIndex; i <= endIndex; i++) {
-                    sessionIdsToDownload.add(allSessions.get(i).getSessionId());
+                // 如果找到了当前会话，收集当前会话及前20条会话ID
+                List<String> sessionIdsToDownload = new ArrayList<>();
+                if (currentIndex != -1) {
+                    // 从当前会话开始，向后（数组后面）取最多20条会话（包括当前会话）
+                    int endIndex = Math.min(allSessions.size() - 1, currentIndex + 20); // 确保不越界
+                    for (int i = currentIndex; i <= endIndex; i++) {
+                        sessionIdsToDownload.add(allSessions.get(i).getSessionId());
+                    }
                 }
-            }
 
-            // 如果没有找到当前会话，至少下载当前会话
-            if (sessionIdsToDownload.isEmpty()) {
-                sessionIdsToDownload.add(sessionId);
-            }
-            downloadChatHistory(agentId, sessionIdsToDownload, response);
+                // 如果没有找到当前会话，至少下载当前会话
+                if (sessionIdsToDownload.isEmpty()) {
+                    sessionIdsToDownload.add(sessionId);
+                }
+                downloadChatHistory(agentId, sessionIdsToDownload, response);
+            });
         } finally {
             // 下载完成后删除UUID，防止盗刷
             redisUtils.delete(RedisKeys.getChatHistoryKey(uuid));

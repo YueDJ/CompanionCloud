@@ -3,10 +3,10 @@
 <mapper namespace="xiaozhi.modules.correctword.dao.CorrectWordItemDao">
 
     <insert id="batchInsert" parameterType="java.util.List">
-        INSERT INTO ai_agent_correct_word_item (id, file_id, source_word, target_word)
+        INSERT INTO ai_agent_correct_word_item (id, file_id, source_word, target_word, tenant_id)
         VALUES
         <foreach collection="list" item="item" separator=",">
-            (#{item.id}, #{item.fileId}, #{item.sourceWord}, #{item.targetWord})
+            (#{item.id}, #{item.fileId}, #{item.sourceWord}, #{item.targetWord}, #{item.tenantId})
         </foreach>
     </insert>
 

@@ -34,6 +34,7 @@ import xiaozhi.modules.correctword.vo.CorrectWordSimpleVO;
 class CorrectWordFileServiceImplTest {
 
     private static final String AGENT_ID = "agent-1";
+    private static final String TENANT_ID = "tenant-1";
     private static final String FILE_ID = "file-1";
 
     private final CorrectWordFileDao fileDao = mock(CorrectWordFileDao.class);
@@ -58,9 +59,9 @@ class CorrectWordFileServiceImplTest {
 
     @Test
     void getAllItemsByAgentId_returns_empty_list_when_no_mappings() {
-        when(mappingDao.selectByAgentId(AGENT_ID)).thenReturn(Collections.emptyList());
+        when(mappingDao.selectList(org.mockito.ArgumentMatchers.any())).thenReturn(Collections.emptyList());
 
-        List<CorrectWordSimpleVO> result = service.getAllItemsByAgentId(AGENT_ID);
+        List<CorrectWordSimpleVO> result = service.getAllItemsByAgentId(AGENT_ID, TENANT_ID);
 
         assertTrue(result.isEmpty());
         verify(itemDao, never()).selectList(org.mockito.ArgumentMatchers.any());
@@ -70,14 +71,14 @@ class CorrectWordFileServiceImplTest {
     void getAllItemsByAgentId_returns_mapped_items_when_mappings_exist() {
         AgentCorrectWordMappingEntity mapping = new AgentCorrectWordMappingEntity();
         mapping.setFileId(FILE_ID);
-        when(mappingDao.selectByAgentId(AGENT_ID)).thenReturn(List.of(mapping));
+        when(mappingDao.selectList(org.mockito.ArgumentMatchers.any())).thenReturn(List.of(mapping));
 
         CorrectWordItemEntity item = new CorrectWordItemEntity();
         item.setSourceWord("hello");
         item.setTargetWord("hi");
         when(itemDao.selectList(org.mockito.ArgumentMatchers.any())).thenReturn(List.of(item));
 
-        List<CorrectWordSimpleVO> result = service.getAllItemsByAgentId(AGENT_ID);
+        List<CorrectWordSimpleVO> result = service.getAllItemsByAgentId(AGENT_ID, TENANT_ID);
 
         assertEquals(1, result.size());
         assertEquals("hello", result.get(0).getSourceWord());
@@ -86,9 +87,9 @@ class CorrectWordFileServiceImplTest {
 
     @Test
     void getAllItemsByAgentId_returns_empty_list_when_mappings_are_null() {
-        when(mappingDao.selectByAgentId(AGENT_ID)).thenReturn(null);
+        when(mappingDao.selectList(org.mockito.ArgumentMatchers.any())).thenReturn(null);
 
-        List<CorrectWordSimpleVO> result = service.getAllItemsByAgentId(AGENT_ID);
+        List<CorrectWordSimpleVO> result = service.getAllItemsByAgentId(AGENT_ID, TENANT_ID);
 
         assertNotNull(result);
         assertTrue(result.isEmpty());

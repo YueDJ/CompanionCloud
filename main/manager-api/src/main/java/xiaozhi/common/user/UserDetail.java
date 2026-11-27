@@ -16,4 +16,6 @@ public class UserDetail implements Serializable {
     private Integer superAdmin;
     private String token;
     private Integer status;
+    private String tenantId;
+    private String tenantRole;
 }

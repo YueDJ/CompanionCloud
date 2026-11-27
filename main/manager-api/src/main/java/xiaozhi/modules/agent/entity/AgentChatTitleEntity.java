@@ -33,4 +33,7 @@ public class AgentChatTitleEntity {
 
     @TableField(value = "updated_at")
     private Date updatedAt;
+
+    @TableField(value = "tenant_id")
+    private String tenantId;
 }

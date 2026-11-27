@@ -38,4 +38,7 @@ public class AgentTagEntity {
 
     @Schema(description = "删除标记")
     private Integer deleted;
+
+    @Schema(description = "所属租户ID")
+    private String tenantId;
 }

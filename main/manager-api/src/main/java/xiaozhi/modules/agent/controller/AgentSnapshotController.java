@@ -24,6 +24,7 @@ import xiaozhi.modules.agent.service.AgentService;
 import xiaozhi.modules.agent.service.AgentSnapshotService;
 import xiaozhi.modules.agent.vo.AgentSnapshotVO;
 import xiaozhi.modules.security.user.SecurityUser;
+import xiaozhi.modules.tenant.service.TenantAccessGuard;
 
 @Tag(name = "智能体快照")
 @AllArgsConstructor
@@ -32,6 +33,7 @@ import xiaozhi.modules.security.user.SecurityUser;
 public class AgentSnapshotController {
     private final AgentSnapshotService agentSnapshotService;
     private final AgentService agentService;
+    private final TenantAccessGuard tenantAccessGuard;
 
     @GetMapping
     @Operation(summary = "获取智能体快照列表")
@@ -56,6 +58,7 @@ public class AgentSnapshotController {
     @RequiresPermissions("sys:role:normal")
     public Result<Void> restore(@PathVariable String agentId, @PathVariable String snapshotId,
             @RequestBody @Valid AgentSnapshotRestoreDTO request) {
+        tenantAccessGuard.requireResourceManager();
         checkPermission(agentId);
         agentSnapshotService.restoreSnapshot(agentId, snapshotId, request.getCurrentStateToken());
         return new Result<>();
@@ -65,6 +68,7 @@ public class AgentSnapshotController {
     @Operation(summary = "删除智能体历史快照")
     @RequiresPermissions("sys:role:normal")
     public Result<Void> deleteSnapshot(@PathVariable String agentId, @PathVariable String snapshotId) {
+        tenantAccessGuard.requireResourceManager();
         checkPermission(agentId);
         agentSnapshotService.deleteSnapshot(agentId, snapshotId);
         return new Result<>();

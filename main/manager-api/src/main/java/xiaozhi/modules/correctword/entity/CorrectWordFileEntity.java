@@ -38,4 +38,7 @@ public class CorrectWordFileEntity {
 
     @Schema(description = "更新时间")
     private Date updatedAt;
+
+    @Schema(description = "所属租户ID")
+    private String tenantId;
 }

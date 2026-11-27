@@ -18,6 +18,7 @@ import xiaozhi.common.exception.ErrorCode;
 import xiaozhi.common.exception.RenException;
 import xiaozhi.common.page.PageData;
 import xiaozhi.common.service.impl.BaseServiceImpl;
+import xiaozhi.common.tenant.TenantContext;
 import xiaozhi.common.utils.ConvertUtils;
 import xiaozhi.modules.agent.dao.AgentCorrectWordMappingDao;
 import xiaozhi.modules.correctword.dao.CorrectWordFileDao;
@@ -49,10 +50,8 @@ public class CorrectWordFileServiceImpl extends BaseServiceImpl<CorrectWordFileD
         }
 
         // 校验文件名是否重复
-        Long userId = SecurityUser.getUserId();
         LambdaQueryWrapper<CorrectWordFileEntity> nameWrapper = new LambdaQueryWrapper<>();
-        nameWrapper.eq(CorrectWordFileEntity::getCreator, userId)
-                .eq(CorrectWordFileEntity::getFileName, dto.getFileName());
+        nameWrapper.eq(CorrectWordFileEntity::getFileName, dto.getFileName());
         if (correctWordFileDao.selectCount(nameWrapper) > 0) {
             throw new RenException(ErrorCode.CORRECT_WORD_FILE_NAME_EXISTS);
         }
@@ -64,14 +63,17 @@ public class CorrectWordFileServiceImpl extends BaseServiceImpl<CorrectWordFileD
         fileEntity.setFileName(dto.getFileName());
         fileEntity.setWordCount(items.size());
         fileEntity.setContent(String.join("\n", dto.getContent()));
+        fileEntity.setTenantId(TenantContext.requireTenantId());
         fileEntity.setCreator(SecurityUser.getUserId());
         fileEntity.setCreatedAt(new Date());
         correctWordFileDao.insert(fileEntity);
 
         // 设置fileId并批量保存词条
         String fileId = fileEntity.getId();
+        String tenantId = TenantContext.requireTenantId();
         for (CorrectWordItemEntity item : items) {
             item.setFileId(fileId);
+            item.setTenantId(tenantId);
         }
         if (!items.isEmpty()) {
             correctWordItemDao.batchInsert(items);
@@ -89,10 +91,8 @@ public class CorrectWordFileServiceImpl extends BaseServiceImpl<CorrectWordFileD
         }
 
         // 校验文件名是否重复（排除自身）
-        Long userId = SecurityUser.getUserId();
         LambdaQueryWrapper<CorrectWordFileEntity> nameWrapper = new LambdaQueryWrapper<>();
-        nameWrapper.eq(CorrectWordFileEntity::getCreator, userId)
-                .eq(CorrectWordFileEntity::getFileName, dto.getFileName())
+        nameWrapper.eq(CorrectWordFileEntity::getFileName, dto.getFileName())
                 .ne(CorrectWordFileEntity::getId, fileId);
         if (correctWordFileDao.selectCount(nameWrapper) > 0) {
             throw new RenException("文件名已存在：" + dto.getFileName());
@@ -106,8 +106,10 @@ public class CorrectWordFileServiceImpl extends BaseServiceImpl<CorrectWordFileD
         // 解析新词条并批量保存
         List<CorrectWordItemEntity> items = parseContent(dto.getContent());
         if (!items.isEmpty()) {
+            String tenantId = fileEntity.getTenantId();
             for (CorrectWordItemEntity item : items) {
                 item.setFileId(fileId);
+                item.setTenantId(tenantId);
             }
             correctWordItemDao.batchInsert(items);
         }
@@ -123,11 +125,9 @@ public class CorrectWordFileServiceImpl extends BaseServiceImpl<CorrectWordFileD
 
     @Override
     public PageData<CorrectWordFileVO> listFiles(Map<String, Object> params) {
-        Long userId = SecurityUser.getUserId();
         IPage<CorrectWordFileEntity> page = getPage(params, "created_at", false);
         LambdaQueryWrapper<CorrectWordFileEntity> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(CorrectWordFileEntity::getCreator, userId)
-                .orderByDesc(CorrectWordFileEntity::getCreatedAt);
+        wrapper.orderByDesc(CorrectWordFileEntity::getCreatedAt);
         correctWordFileDao.selectPage(page, wrapper);
         List<CorrectWordFileVO> voList = toVOList(page.getRecords());
         return new PageData<>(voList, page.getTotal());
@@ -135,10 +135,8 @@ public class CorrectWordFileServiceImpl extends BaseServiceImpl<CorrectWordFileD
 
     @Override
     public List<CorrectWordFileVO> listAllFiles() {
-        Long userId = SecurityUser.getUserId();
         LambdaQueryWrapper<CorrectWordFileEntity> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(CorrectWordFileEntity::getCreator, userId)
-                .orderByDesc(CorrectWordFileEntity::getCreatedAt);
+        wrapper.orderByDesc(CorrectWordFileEntity::getCreatedAt);
         List<CorrectWordFileEntity> entities = correctWordFileDao.selectList(wrapper);
         return toVOList(entities);
     }
@@ -172,9 +170,12 @@ public class CorrectWordFileServiceImpl extends BaseServiceImpl<CorrectWordFileD
     }
 
     @Override
-    public List<CorrectWordSimpleVO> getAllItemsByAgentId(String agentId) {
+    public List<CorrectWordSimpleVO> getAllItemsByAgentId(String agentId, String tenantId) {
         // 通过关联表获取文件ID列表
-        List<AgentCorrectWordMappingEntity> mappings = agentCorrectWordMappingDao.selectByAgentId(agentId);
+        List<AgentCorrectWordMappingEntity> mappings = agentCorrectWordMappingDao.selectList(
+                new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<AgentCorrectWordMappingEntity>()
+                        .eq("agent_id", agentId)
+                        .eq("tenant_id", tenantId));
         if (mappings == null || mappings.isEmpty()) {
             return new ArrayList<>();
         }
@@ -184,7 +185,8 @@ public class CorrectWordFileServiceImpl extends BaseServiceImpl<CorrectWordFileD
 
         // 根据文件ID列表查询词条
         LambdaQueryWrapper<CorrectWordItemEntity> wrapper = new LambdaQueryWrapper<>();
-        wrapper.in(CorrectWordItemEntity::getFileId, fileIds);
+        wrapper.in(CorrectWordItemEntity::getFileId, fileIds)
+                .eq(CorrectWordItemEntity::getTenantId, tenantId);
         List<CorrectWordItemEntity> entities = correctWordItemDao.selectList(wrapper);
         return ConvertUtils.sourceToTarget(entities, CorrectWordSimpleVO.class);
     }
@@ -209,15 +211,23 @@ public class CorrectWordFileServiceImpl extends BaseServiceImpl<CorrectWordFileD
         if (fileIds == null || fileIds.isEmpty()) {
             return;
         }
+        List<String> distinctFileIds = fileIds.stream().filter(fileId -> fileId != null && !fileId.isBlank())
+                .distinct()
+                .toList();
+        if (correctWordFileDao.selectByIds(distinctFileIds).size() != distinctFileIds.size()) {
+            throw new RenException(ErrorCode.NO_PERMISSION);
+        }
 
         // 批量插入新的关联记录
         Long userId = SecurityUser.getUserId();
+        String tenantId = TenantContext.requireTenantId();
         Date now = new Date();
         List<AgentCorrectWordMappingEntity> mappings = new ArrayList<>();
-        for (String fileId : fileIds) {
+        for (String fileId : distinctFileIds) {
             AgentCorrectWordMappingEntity mapping = new AgentCorrectWordMappingEntity();
             mapping.setAgentId(agentId);
             mapping.setFileId(fileId);
+            mapping.setTenantId(tenantId);
             mapping.setCreator(userId);
             mapping.setCreatedAt(now);
             mapping.setUpdater(userId);

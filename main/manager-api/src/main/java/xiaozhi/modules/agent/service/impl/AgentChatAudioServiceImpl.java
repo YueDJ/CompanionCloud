@@ -20,8 +20,14 @@ public class AgentChatAudioServiceImpl extends CrudRepository<AiAgentChatAudioDa
         implements AgentChatAudioService {
     @Override
     public String saveAudio(byte[] audioData) {
+        return saveAudio(audioData, null);
+    }
+
+    @Override
+    public String saveAudio(byte[] audioData, String tenantId) {
         AgentChatAudioEntity entity = new AgentChatAudioEntity();
         entity.setAudio(audioData);
+        entity.setTenantId(tenantId);
         save(entity);
         return entity.getId();
     }

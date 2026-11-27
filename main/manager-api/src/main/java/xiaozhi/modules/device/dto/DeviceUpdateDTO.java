@@ -25,5 +25,10 @@ public class DeviceUpdateDTO implements Serializable {
     @Size(max = 64)
     private String alias;
 
+    /**
+     * 要切换到的角色 ID；为空时不修改当前角色。
+     */
+    private String agentId;
+
     private static final long serialVersionUID = 1L;
 }

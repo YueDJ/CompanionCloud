@@ -46,10 +46,10 @@
     </select>
 
     <insert id="batchInsert" parameterType="java.util.List">
-        INSERT INTO ai_agent_tag (id, tag_name, sort, deleted, creator, created_at, updater, updated_at)
+        INSERT INTO ai_agent_tag (id, tag_name, sort, deleted, tenant_id, creator, created_at, updater, updated_at)
         VALUES
         <foreach collection="list" item="item" separator=",">
-            (#{item.id}, #{item.tagName}, #{item.sort}, #{item.deleted}, #{item.creator}, #{item.createdAt}, #{item.updater}, #{item.updatedAt})
+            (#{item.id}, #{item.tagName}, #{item.sort}, #{item.deleted}, #{item.tenantId}, #{item.creator}, #{item.createdAt}, #{item.updater}, #{item.updatedAt})
         </foreach>
     </insert>
 

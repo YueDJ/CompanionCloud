@@ -52,7 +52,8 @@ public class AgentChatHistoryServiceImpl extends CrudRepository<AiAgentChatHisto
 
         // 构建查询条件
         QueryWrapper<AgentChatHistoryEntity> wrapper = new QueryWrapper<>();
-        wrapper.select("session_id", "MAX(created_at) as created_at", "COUNT(*) as chat_count")
+        wrapper.select("session_id", "MAX(created_at) as created_at", "COUNT(*) as chat_count",
+                        "MAX(tenant_id) as tenant_id")
                 .eq("agent_id", agentId)
                 .groupBy("session_id")
                 .orderByDesc("created_at");
@@ -66,7 +67,8 @@ public class AgentChatHistoryServiceImpl extends CrudRepository<AiAgentChatHisto
             dto.setSessionId((String) map.get("session_id"));
             dto.setCreatedAt((LocalDateTime) map.get("created_at"));
             dto.setChatCount(((Number) map.get("chat_count")).intValue());
-            dto.setTitle(agentChatTitleService.getTitleBySessionId(dto.getSessionId()));
+            dto.setTitle(agentChatTitleService.getTitleBySessionId(dto.getSessionId(),
+                    (String) map.get("tenant_id")));
             return dto;
         }).collect(Collectors.toList());
 

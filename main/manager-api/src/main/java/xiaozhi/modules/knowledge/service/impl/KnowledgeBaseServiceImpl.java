@@ -31,6 +31,7 @@ import xiaozhi.modules.model.dao.ModelConfigDao;
 import xiaozhi.modules.model.entity.ModelConfigEntity;
 import xiaozhi.modules.model.service.ModelConfigService;
 import xiaozhi.modules.security.user.SecurityUser;
+import xiaozhi.modules.tenant.service.TenantAccessGuard;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -52,6 +53,7 @@ public class KnowledgeBaseServiceImpl extends BaseServiceImpl<KnowledgeBaseDao, 
     private final ModelConfigService modelConfigService;
     private final ModelConfigDao modelConfigDao;
     private final RedisUtils redisUtils;
+    private final TenantAccessGuard tenantAccessGuard;
 
     @Override
     public PageData<KnowledgeBaseDTO> getPageList(KnowledgeBaseDTO knowledgeBaseDTO, Integer page, Integer limit) {
@@ -61,7 +63,8 @@ public class KnowledgeBaseServiceImpl extends BaseServiceImpl<KnowledgeBaseDao, 
         if (knowledgeBaseDTO != null) {
             queryWrapper.like(StringUtils.isNotBlank(knowledgeBaseDTO.getName()), "name", knowledgeBaseDTO.getName());
             queryWrapper.eq(knowledgeBaseDTO.getStatus() != null, "status", knowledgeBaseDTO.getStatus());
-            queryWrapper.eq("creator", knowledgeBaseDTO.getCreator());
+            queryWrapper.eq(knowledgeBaseDTO.getCreator() != null && knowledgeBaseDTO.getCreator() > 0,
+                    "creator", knowledgeBaseDTO.getCreator());
         }
         queryWrapper.orderByDesc("created_at");
 
@@ -189,9 +192,9 @@ public class KnowledgeBaseServiceImpl extends BaseServiceImpl<KnowledgeBaseDao, 
         // [Production Fix] 兼容性查找：优先通过 dataset_id 找，找不到通过主键 id 找，确保前端传哪种 UUID 都能命中
         KnowledgeBaseEntity entity = knowledgeBaseDao
                 .selectOne(new QueryWrapper<KnowledgeBaseEntity>()
-                        .eq("dataset_id", datasetId)
-                        .or()
-                        .eq("id", datasetId));
+                        .and(wrapper -> wrapper.eq("dataset_id", datasetId)
+                                .or()
+                                .eq("id", datasetId)));
         if (entity == null) {
             throw new RenException(ErrorCode.Knowledge_Base_RECORD_NOT_EXISTS);
         }
@@ -201,6 +204,7 @@ public class KnowledgeBaseServiceImpl extends BaseServiceImpl<KnowledgeBaseDao, 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public KnowledgeBaseDTO save(KnowledgeBaseDTO dto) {
+        tenantAccessGuard.requireResourceManager();
         // 1. Validation
         checkDuplicateName(dto.getName(), null);
         KnowledgeBaseAdapter adapter = null;
@@ -238,11 +242,12 @@ public class KnowledgeBaseServiceImpl extends BaseServiceImpl<KnowledgeBaseDao, 
             // UUID vs RAG UUID）导致 10163 错误
             entity.setId(datasetId);
             entity.setDatasetId(datasetId);
+            entity.setTenantId(tenantAccessGuard.requireMember());
             entity.setStatus(1); // Default Enabled
 
             // ✅ FULL PERSISTENCE: 严格全量回写 (User Requirement)
             // 使用强类型 DTO 属性获取，不再从 Map 中手动解析 Key
-            entity.setTenantId(ragResponse.getTenantId());
+            entity.setRagflowTenantId(ragResponse.getTenantId());
             entity.setChunkMethod(ragResponse.getChunkMethod());
             entity.setEmbeddingModel(ragResponse.getEmbeddingModel());
             entity.setPermission(ragResponse.getPermission());
@@ -291,6 +296,7 @@ public class KnowledgeBaseServiceImpl extends BaseServiceImpl<KnowledgeBaseDao, 
     @Transactional(rollbackFor = Exception.class)
     @SuppressWarnings("deprecation")
     public KnowledgeBaseDTO update(KnowledgeBaseDTO dto) {
+        tenantAccessGuard.requireResourceManager();
         log.info("Update Service Called: ID={}, DatasetID={}", dto.getId(), dto.getDatasetId());
         KnowledgeBaseEntity entity = knowledgeBaseDao.selectById(dto.getId());
         if (entity == null) {
@@ -373,6 +379,7 @@ public class KnowledgeBaseServiceImpl extends BaseServiceImpl<KnowledgeBaseDao, 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void deleteByDatasetId(String datasetId) {
+        tenantAccessGuard.requireResourceManager();
         if (StringUtils.isBlank(datasetId)) {
             throw new RenException(ErrorCode.PARAMS_GET_ERROR);
         }
@@ -431,9 +438,33 @@ public class KnowledgeBaseServiceImpl extends BaseServiceImpl<KnowledgeBaseDao, 
         }
         // [Production Fix] 批量兼容性查找
         QueryWrapper<KnowledgeBaseEntity> queryWrapper = new QueryWrapper<>();
-        queryWrapper.in("dataset_id", datasetIdList).or().in("id", datasetIdList);
+        queryWrapper.and(wrapper -> wrapper.in("dataset_id", datasetIdList)
+                .or()
+                .in("id", datasetIdList));
         List<KnowledgeBaseEntity> list = knowledgeBaseDao.selectList(queryWrapper);
         return ConvertUtils.sourceToTarget(list, KnowledgeBaseDTO.class);
+    }
+
+    @Override
+    public void requireDatasetsAccessible(List<String> datasetIds) {
+        if (datasetIds == null || datasetIds.isEmpty()) {
+            return;
+        }
+        List<String> requested = datasetIds.stream()
+                .filter(StringUtils::isNotBlank)
+                .distinct()
+                .toList();
+        if (requested.size() != datasetIds.size()) {
+            throw new RenException(ErrorCode.PARAMS_GET_ERROR);
+        }
+        List<KnowledgeBaseDTO> accessible = getByDatasetIdList(requested);
+        java.util.Set<String> accessibleIds = accessible.stream()
+                .flatMap(item -> java.util.stream.Stream.of(item.getId(), item.getDatasetId()))
+                .filter(StringUtils::isNotBlank)
+                .collect(java.util.stream.Collectors.toSet());
+        if (!accessibleIds.containsAll(requested)) {
+            throw new RenException(ErrorCode.NO_PERMISSION);
+        }
     }
 
     @Override
@@ -474,7 +505,7 @@ public class KnowledgeBaseServiceImpl extends BaseServiceImpl<KnowledgeBaseDao, 
         if (StringUtils.isBlank(name))
             return;
         QueryWrapper<KnowledgeBaseEntity> qw = new QueryWrapper<>();
-        qw.eq("name", name).eq("creator", SecurityUser.getUserId());
+        qw.eq("name", name);
         if (excludeId != null)
             qw.ne("id", excludeId);
         if (knowledgeBaseDao.selectCount(qw) > 0) {

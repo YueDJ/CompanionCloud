@@ -31,6 +31,7 @@ import xiaozhi.common.exception.RenException;
 import xiaozhi.common.page.PageData;
 import xiaozhi.common.redis.RedisKeys;
 import xiaozhi.common.redis.RedisUtils;
+import xiaozhi.common.tenant.TenantContext;
 import xiaozhi.common.user.UserDetail;
 import xiaozhi.common.utils.JsonUtils;
 import xiaozhi.common.utils.Result;
@@ -52,6 +53,7 @@ import xiaozhi.modules.agent.service.AgentService;
 import xiaozhi.modules.agent.vo.AgentChatHistoryUserVO;
 import xiaozhi.modules.agent.vo.AgentInfoVO;
 import xiaozhi.modules.security.user.SecurityUser;
+import xiaozhi.modules.tenant.service.TenantAccessGuard;
 
 @Tag(name = "智能体管理")
 @AllArgsConstructor
@@ -66,6 +68,7 @@ public class AgentController {
     private final AgentChatSummaryService agentChatSummaryService;
     private final RedisUtils redisUtils;
     private final AgentTagService agentTagService;
+    private final TenantAccessGuard tenantAccessGuard;
 
     private void requireAgentPermission(String agentId) {
         if (!agentService.checkAgentPermission(agentId, SecurityUser.getUserId())) {
@@ -137,6 +140,7 @@ public class AgentController {
     @Operation(summary = "根据设备id更新智能体")
     @RequiresPermissions("sys:role:normal")
     public Result<Void> updateByDeviceId(@PathVariable String macAddress, @RequestBody @Valid AgentMemoryDTO dto) {
+        tenantAccessGuard.requireResourceManager();
         agentService.updateAgentMemoryByDeviceMacAddress(macAddress, dto, SecurityUser.getUserId());
         return new Result<Void>().ok(null);
     }
@@ -144,37 +148,42 @@ public class AgentController {
     @PostMapping("/chat-summary/{sessionId}/save")
     @Operation(summary = "根据会话ID生成聊天记录总结并保存（异步执行）")
     public Result<Void> generateAndSaveChatSummary(@PathVariable String sessionId) {
-        requireSessionAgent(sessionId);
-        try {
-            // 异步执行总结生成任务，立即返回成功响应
-            new Thread(() -> {
-                try {
-                    agentChatSummaryService.generateAndSaveChatSummary(sessionId);
-                    System.out.println("异步执行会话 " + sessionId + " 的聊天记录总结完成");
-                } catch (Exception e) {
-                    System.err.println("异步执行会话 " + sessionId + " 的聊天记录总结失败: " + e.getMessage());
-                }
-            }).start();
+        return TenantContext.callAsSystem(() -> {
+            requireSessionAgent(sessionId);
+            try {
+                // 异步执行总结生成任务，立即返回成功响应
+                new Thread(() -> TenantContext.runAsSystem(() -> {
+                    try {
+                        agentChatSummaryService.generateAndSaveChatSummary(sessionId);
+                        System.out.println("异步执行会话 " + sessionId + " 的聊天记录总结完成");
+                    } catch (Exception e) {
+                        System.err.println("异步执行会话 " + sessionId + " 的聊天记录总结失败: " + e.getMessage());
+                    }
+                })).start();
 
-            // 立即返回成功响应，不等待总结生成完成
-            return new Result<Void>().ok(null);
-        } catch (Exception e) {
-            return new Result<Void>().error("启动异步总结生成任务失败: " + e.getMessage());
-        }
+                // 立即返回成功响应，不等待总结生成完成
+                return new Result<Void>().ok(null);
+            } catch (Exception e) {
+                return new Result<Void>().error("启动异步总结生成任务失败: " + e.getMessage());
+            }
+        });
     }
 
     @PostMapping("/chat-title/{sessionId}/generate")
     @Operation(summary = "根据会话ID生成聊天标题")
     public Result<Void> generateAndSaveChatTitle(@PathVariable String sessionId) {
-        requireSessionAgent(sessionId);
-        agentChatSummaryService.generateAndSaveChatTitle(sessionId);
-        return new Result<Void>().ok(null);
+        return TenantContext.callAsSystem(() -> {
+            requireSessionAgent(sessionId);
+            agentChatSummaryService.generateAndSaveChatTitle(sessionId);
+            return new Result<Void>().ok(null);
+        });
     }
 
     @PutMapping("/{id}")
     @Operation(summary = "更新智能体")
     @RequiresPermissions("sys:role:normal")
     public Result<Void> update(@PathVariable String id, @RequestBody @Valid AgentUpdateDTO dto) {
+        tenantAccessGuard.requireResourceManager();
         agentService.updateAgentById(id, dto, SecurityUser.getUserId());
         return new Result<>();
     }
@@ -183,6 +192,7 @@ public class AgentController {
     @Operation(summary = "删除智能体")
     @RequiresPermissions("sys:role:normal")
     public Result<Void> delete(@PathVariable String id) {
+        tenantAccessGuard.requireResourceManager();
         agentService.deleteAgentById(id, SecurityUser.getUserId());
         return new Result<>();
     }
@@ -256,7 +266,7 @@ public class AgentController {
     @RequiresPermissions("sys:role:normal")
     public Result<String> getAudioId(@PathVariable("audioId") String audioId) {
         requireAudioPermission(audioId);
-        byte[] audioData = agentChatAudioService.getAudio(audioId);
+        byte[] audioData = TenantContext.callAsSystem(() -> agentChatAudioService.getAudio(audioId));
         if (audioData == null) {
             return new Result<String>().error("音频不存在");
         }
@@ -289,6 +299,7 @@ public class AgentController {
     @Operation(summary = "创建标签")
     @RequiresPermissions("sys:role:normal")
     public Result<AgentTagEntity> createTag(@RequestBody Map<String, String> params) {
+        tenantAccessGuard.requireResourceManager();
         String tagName = params.get("tagName");
         if (StringUtils.isBlank(tagName)) {
             return new Result<AgentTagEntity>().error("标签名称不能为空");
@@ -309,6 +320,7 @@ public class AgentController {
     @Operation(summary = "删除标签")
     @RequiresPermissions("sys:role:normal")
     public Result<Void> deleteTag(@PathVariable String id) {
+        tenantAccessGuard.requireResourceManager();
         agentTagService.deleteTag(id);
         return new Result<Void>().ok(null);
     }
@@ -326,6 +338,7 @@ public class AgentController {
     @Operation(summary = "保存智能体的标签")
     @RequiresPermissions("sys:role:normal")
     public Result<Void> saveAgentTags(@PathVariable String id, @RequestBody Map<String, Object> params) {
+        tenantAccessGuard.requireResourceManager();
         requireAgentPermission(id);
         List<String> tagIds = JsonUtils.toList(params.get("tagIds"), String.class);
         List<String> tagNames = JsonUtils.toList(params.get("tagNames"), String.class);

@@ -2,6 +2,8 @@ package xiaozhi.modules.device.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
@@ -15,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 
 import xiaozhi.common.exception.ErrorCode;
+import xiaozhi.common.exception.RenException;
 import xiaozhi.common.redis.RedisUtils;
 import xiaozhi.common.user.UserDetail;
 import xiaozhi.common.utils.MessageUtils;
@@ -41,26 +44,17 @@ class DeviceControllerTest {
     @DisplayName("数据库未更新时不误报自动升级状态修改成功")
     void updateFailureIsReturnedToCaller() {
         DeviceService deviceService = mock(DeviceService.class);
-        DeviceEntity entity = ownedDevice();
-        when(deviceService.selectById(DEVICE_ID)).thenReturn(entity);
-        when(deviceService.updateById(entity)).thenReturn(false);
         DeviceController controller = controller(deviceService, mock(DeviceAddressBookService.class));
 
         DeviceUpdateDTO update = new DeviceUpdateDTO();
         update.setAutoUpdate(0);
+        doThrow(new RenException("Failed to update data"))
+                .when(deviceService).updateDevice(DEVICE_ID, update);
 
-        try (MockedStatic<SecurityUser> securityUser = mockStatic(SecurityUser.class);
-                MockedStatic<MessageUtils> messageUtils = mockStatic(MessageUtils.class)) {
-            securityUser.when(SecurityUser::getUser).thenReturn(currentUser());
-            messageUtils.when(() -> MessageUtils.getMessage(ErrorCode.UPDATE_DATA_FAILED))
-                    .thenReturn("Failed to update data");
-
-            Result<Void> result = controller.updateDeviceInfo(DEVICE_ID, update);
-
-            assertEquals(ErrorCode.UPDATE_DATA_FAILED, result.getCode());
-            assertEquals(0, entity.getAutoUpdate());
-            verify(deviceService).updateById(entity);
-        }
+        RenException exception = assertThrows(RenException.class,
+                () -> controller.updateDeviceInfo(DEVICE_ID, update));
+        assertEquals("Failed to update data", exception.getMsg());
+        verify(deviceService).updateDevice(DEVICE_ID, update);
     }
 
     @Test
@@ -142,7 +136,8 @@ class DeviceControllerTest {
                 deviceService,
                 addressBookService,
                 mock(RedisUtils.class),
-                mock(SysParamsService.class));
+                mock(SysParamsService.class),
+                mock(xiaozhi.modules.tenant.service.TenantAccessGuard.class));
     }
 
     private DeviceEntity ownedDevice() {

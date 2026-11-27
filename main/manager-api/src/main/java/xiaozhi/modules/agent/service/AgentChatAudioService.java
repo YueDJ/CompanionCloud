@@ -18,7 +18,14 @@ public interface AgentChatAudioService extends IRepository<AgentChatAudioEntity>
      * @param audioData 音频数据
      * @return 音频ID
      */
-    String saveAudio(byte[] audioData);
+    default String saveAudio(byte[] audioData) {
+        return saveAudio(audioData, null);
+    }
+
+    /**
+     * 保存音频并显式指定租户，供服务密钥上报链路使用。
+     */
+    String saveAudio(byte[] audioData, String tenantId);
 
     /**
      * 获取音频数据

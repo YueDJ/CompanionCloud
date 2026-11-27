@@ -29,6 +29,7 @@ import xiaozhi.modules.device.dto.DeviceReportRespDTO;
 import xiaozhi.modules.device.entity.DeviceEntity;
 import xiaozhi.modules.device.service.DeviceService;
 import xiaozhi.modules.sys.service.SysParamsService;
+import xiaozhi.common.tenant.TenantContext;
 
 @Tag(name = "设备管理", description = "OTA 相关接口")
 @Slf4j
@@ -51,12 +52,14 @@ public class OTAController {
         if (StringUtils.isBlank(clientId)) {
             clientId = deviceId;
         }
+        final String resolvedClientId = clientId;
         boolean macAddressValid = isMacAddressValid(deviceId);
         // 设备Id和Mac地址应是一致的, 并且必须需要application字段
         if (!macAddressValid) {
             return createResponse(DeviceReportRespDTO.createError("Invalid device ID"));
         }
-        return createResponse(deviceService.checkDeviceActive(deviceId, clientId, deviceReportReqDTO));
+        return createResponse(TenantContext.callAsSystem(
+                () -> deviceService.checkDeviceActive(deviceId, resolvedClientId, deviceReportReqDTO)));
     }
 
     @Operation(summary = "设备快速检查激活状态")
