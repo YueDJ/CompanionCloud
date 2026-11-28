@@ -13,6 +13,8 @@ import knowledgeBase from './module/knowledgeBase.js'
 import correctWord from './module/correctWord.js'
 import addressBook from './module/addressBook.js'
 import tenant from './module/tenant.js'
+import auth from './module/auth.js'
+import platform from './module/platform.js'
 
 
 
@@ -47,5 +49,7 @@ export default {
     knowledgeBase,
     correctWord,
     addressBook,
-    tenant
+    tenant,
+    auth,
+    platform
   }

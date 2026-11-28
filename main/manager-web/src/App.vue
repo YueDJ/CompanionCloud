@@ -60,9 +60,10 @@ export default {
   },
   computed: {
     authenticatedPage() {
-      const publicPaths = ['/', '/login', '/register', '/retrieve-password']
+      const publicPaths = ['/', '/login', '/retrieve-password']
       return !publicPaths.includes(this.$route.path) &&
-        !(this.$route.meta && this.$route.meta.public)
+        !(this.$route.meta && this.$route.meta.public) &&
+        !this.$route.path.startsWith('/invite/')
     }
   },
   data() {
@@ -75,6 +76,8 @@ export default {
     // 挂载 store 状态
     this.$store.commit('setUserInfo', JSON.parse(localStorage.getItem('userInfo') || '{}'));
     this.$store.commit('setPubConfig', JSON.parse(localStorage.getItem('pubConfig') || '{}'));
+    this.$store.commit('setTenantScope', JSON.parse(localStorage.getItem('tenantScope') || 'null'));
+    this.$store.commit('setAuthContext', JSON.parse(localStorage.getItem('authContext') || '{}'));
   },
   mounted() {
     // 检测是否为移动设备且VUE_APP_H5_URL不为空，如果两个条件都满足则跳转到H5页面

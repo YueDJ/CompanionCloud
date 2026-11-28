@@ -143,11 +143,6 @@ public class AgentServiceImpl extends BaseServiceImpl<AgentDao, AgentEntity> imp
         return agent;
     }
 
-    private boolean isCurrentUserSuperAdmin() {
-        UserDetail user = SecurityUser.getUser();
-        return user != null && Integer.valueOf(SuperAdminEnum.YES.value()).equals(user.getSuperAdmin());
-    }
-
     private void requireCurrentUserPermissionIfPresent(AgentEntity agent) {
         Long userId = SecurityUser.getUserId();
         if (userId != null) {
@@ -158,9 +153,6 @@ public class AgentServiceImpl extends BaseServiceImpl<AgentDao, AgentEntity> imp
     private boolean hasAgentPermission(AgentEntity agent, Long userId) {
         if (agent == null) {
             return false;
-        }
-        if (isCurrentUserSuperAdmin()) {
-            return true;
         }
         String tenantId = TenantContext.getTenantId();
         return tenantId != null && tenantId.equals(agent.getTenantId());
@@ -175,9 +167,6 @@ public class AgentServiceImpl extends BaseServiceImpl<AgentDao, AgentEntity> imp
     private boolean hasDevicePermission(DeviceEntity device, Long userId) {
         if (device == null) {
             return false;
-        }
-        if (isCurrentUserSuperAdmin()) {
-            return true;
         }
         String tenantId = TenantContext.getTenantId();
         return tenantId != null && tenantId.equals(device.getTenantId());

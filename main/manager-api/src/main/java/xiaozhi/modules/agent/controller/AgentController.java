@@ -132,6 +132,7 @@ public class AgentController {
     @Operation(summary = "创建智能体")
     @RequiresPermissions("sys:role:normal")
     public Result<String> save(@RequestBody @Valid AgentCreateDTO dto) {
+        tenantAccessGuard.requireResourceManager();
         String agentId = agentService.createAgent(dto);
         return new Result<String>().ok(agentId);
     }
@@ -284,7 +285,7 @@ public class AgentController {
             return ResponseEntity.notFound().build();
         }
 
-        byte[] audioData = agentChatAudioService.getAudio(audioId);
+        byte[] audioData = TenantContext.callAsSystem(() -> agentChatAudioService.getAudio(audioId));
         if (audioData == null) {
             return ResponseEntity.notFound().build();
         }
