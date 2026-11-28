@@ -200,3 +200,6 @@ sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01.tar.bz2
 
 # Local build toolchain and scratch workspace
 /work/
+
+# Failed local bind-mount artifacts; WSL uses Docker named volumes.
+/data/local-wsl/

@@ -67,7 +67,7 @@ import xiaozhi.modules.agent.vo.AgentInfoVO;
 import xiaozhi.modules.correctword.service.CorrectWordFileService;
 import xiaozhi.modules.model.service.ModelProviderService;
 import xiaozhi.modules.tenant.service.TenantAccessGuard;
-import xiaozhi.modules.voiceclone.service.VoiceCloneService;
+import xiaozhi.modules.voiceclone.dao.VoiceCloneDao;
 import xiaozhi.modules.timbre.service.TimbreService;
 
 class AgentSnapshotServiceImplTest {
@@ -1152,10 +1152,10 @@ class AgentSnapshotServiceImplTest {
         ModelProviderService providerService = mock(ModelProviderService.class);
         AgentSnapshotService snapshotService = mock(AgentSnapshotService.class);
         TenantAccessGuard tenantAccessGuard = mock(TenantAccessGuard.class);
-        VoiceCloneService voiceCloneService = mock(VoiceCloneService.class);
+        VoiceCloneDao voiceCloneDao = mock(VoiceCloneDao.class);
         AgentServiceImpl service = new AgentServiceImpl(agentDao, null, timbreService, null, null, null,
                 pluginMappingService, null, templateService, providerService, null, null, null, snapshotService,
-                tenantAccessGuard, null, voiceCloneService);
+                tenantAccessGuard, null, voiceCloneDao);
         ReflectionTestUtils.setField(service, "baseDao", agentDao);
 
         AgentTemplateEntity template = new AgentTemplateEntity();

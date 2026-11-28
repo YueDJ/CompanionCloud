@@ -1,0 +1,77 @@
+services:
+  companioncloud-web:
+    build:
+      context: .
+      dockerfile: Dockerfile-web
+    image: companioncloud-web:phase1
+    container_name: companioncloud-web
+    restart: unless-stopped
+    depends_on:
+      companioncloud-db:
+        condition: service_healthy
+      companioncloud-redis:
+        condition: service_healthy
+    ports:
+      - "18002:8002"
+    environment:
+      TZ: Asia/Shanghai
+      SPRING_DATASOURCE_DRUID_URL: >-
+        jdbc:mysql://companioncloud-db:3306/xiaozhi_esp32_server?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&nullCatalogMeansCurrent=true&connectTimeout=30000&socketTimeout=30000&autoReconnect=true&failOverReadOnly=false&maxReconnects=10
+      SPRING_DATASOURCE_DRUID_USERNAME: root
+      SPRING_DATASOURCE_DRUID_PASSWORD: companioncloud123
+      SPRING_DATA_REDIS_HOST: companioncloud-redis
+      SPRING_DATA_REDIS_PASSWORD: ""
+      SPRING_DATA_REDIS_PORT: 6379
+    volumes:
+      - ./uploadfile:/uploadfile
+      - companioncloud-app-data:/app/data
+    networks:
+      - companioncloud
+
+  companioncloud-db:
+    image: mysql:8.4
+    container_name: companioncloud-db
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:13306:3306"
+    environment:
+      TZ: Asia/Shanghai
+      MYSQL_ROOT_PASSWORD: companioncloud123
+      MYSQL_DATABASE: xiaozhi_esp32_server
+      MYSQL_INITDB_ARGS: "--character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci"
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    volumes:
+      - companioncloud-mysql-data:/var/lib/mysql
+    networks:
+      - companioncloud
+
+  companioncloud-redis:
+    image: redis:7.4-alpine
+    container_name: companioncloud-redis
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - companioncloud-redis-data:/data
+    networks:
+      - companioncloud
+
+networks:
+  companioncloud:
+    name: companioncloud
+
+volumes:
+  companioncloud-app-data:
+    name: companioncloud-app-data
+  companioncloud-mysql-data:
+    name: companioncloud-mysql-data
+  companioncloud-redis-data:
+    name: companioncloud-redis-data
