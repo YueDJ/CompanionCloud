@@ -145,6 +145,8 @@ test('space settings and sidebar remove implementation-only display details', ()
     /text-overflow:\s*ellipsis/
   )
   assert.match(shell, /\.app-nav \{[\s\S]*width: 100%;[\s\S]*padding: 0;/)
+  assert.doesNotMatch(shell, /<p>空间<\/p>|<p>伙伴资源<\/p>|<p>管理<\/p>/)
+  assert.doesNotMatch(shell, /\.nav-group > p\s*\{/)
   assert.match(shell, /this\.navigate\('\/home'\)/)
 })
 

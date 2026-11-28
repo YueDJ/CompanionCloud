@@ -23,7 +23,6 @@
 
       <nav class="app-nav" aria-label="主导航">
         <section v-if="primaryNavigation.length" class="nav-group">
-          <p>空间</p>
           <button
             v-for="item in primaryNavigation"
             :key="item.path"
@@ -39,7 +38,6 @@
         </section>
 
         <section v-if="resourceNavigation.length" class="nav-group">
-          <p>伙伴资源</p>
           <button
             v-for="item in resourceNavigation"
             :key="item.path"
@@ -54,7 +52,6 @@
         </section>
 
         <section class="nav-group">
-          <p>管理</p>
           <button
             v-for="item in managementNavigation"
             :key="item.path"
@@ -630,15 +627,7 @@ export default {
 }
 
 .nav-group {
-  margin-bottom: 21px;
-}
-
-.nav-group > p {
-  margin: 0 0 8px 41px;
-  color: #9da6b5;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: .1em;
+  margin: 0;
 }
 
 .nav-item {
