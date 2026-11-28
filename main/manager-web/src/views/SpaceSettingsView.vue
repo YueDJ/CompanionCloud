@@ -35,7 +35,7 @@
           <span>我的空间身份</span>
           <el-input :value="roleLabel" disabled />
         </label>
-        <p class="helper">空间重命名、转移所有权和删除空间将在后续版本提供，本阶段不开放危险操作。</p>
+        <p class="helper">普通 owner 不能转移所有权；owner 转移和最终审批由平台超级管理员完成。</p>
       </article>
 
       <article class="settings-card">
@@ -47,18 +47,41 @@
         </div>
       </article>
     </section>
+
+    <section v-if="canManageDeletion" class="danger-zone">
+      <div>
+        <span class="danger-kicker">危险操作</span>
+        <h2>删除这个空间</h2>
+        <p v-if="deletionStatus.jobStatus">
+          当前状态：{{ deletionStatus.jobStatus }} · 计划删除时间：{{ formatDate(deletionStatus.deleteAfter) }}
+          <span v-if="deletionStatus.lastError"> · {{ deletionStatus.lastError }}</span>
+        </p>
+        <p v-else>提交申请后进入 7 天冷静期，由平台超级管理员审批并执行可重试的异步清理。</p>
+      </div>
+      <div class="danger-actions">
+        <el-button v-if="deletionStatus.jobStatus === 'pending'" @click="cancelDeletion">取消删除申请</el-button>
+        <template v-else-if="!deletionStatus.jobStatus">
+          <el-input v-model="deleteReason" placeholder="申请原因（可选）" />
+          <el-button type="danger" :loading="deleting" @click="requestDeletion">提交删除申请</el-button>
+        </template>
+      </div>
+    </section>
   </div>
 </template>
 
 <script>
 import { mapState } from 'vuex'
 import { loadPartners, requestAgents, requestMembers } from '@/utils/partners'
+import Api from '@/apis/api'
 
 export default {
   name: 'SpaceSettingsView',
   data() {
     return {
-      counts: { partners: 0, personas: 0, members: 0 }
+      counts: { partners: 0, personas: 0, members: 0 },
+      deletionStatus: {},
+      deleteReason: '',
+      deleting: false
     }
   },
   computed: {
@@ -71,6 +94,10 @@ export default {
     roleLabel() {
       return { owner: '空间所有者', admin: '管理员', member: '成员' }[this.tenant.currentUserRole] || '空间成员'
     },
+    canManageDeletion() {
+      return this.$store.state.tenantScope?.scopeType === 'member_scope' &&
+        this.tenant.currentUserRole === 'owner'
+    },
     usage() {
       return [
         { label: '虚拟伙伴', value: this.counts.partners, hint: '当前空间中的硬件终端' },
@@ -81,6 +108,7 @@ export default {
   },
   mounted() {
     this.loadUsage()
+    if (this.canManageDeletion) this.loadDeletionStatus()
   },
   methods: {
     async loadUsage() {
@@ -94,6 +122,40 @@ export default {
         personas: personas.length,
         members: members.length
       }
+    },
+    loadDeletionStatus() {
+      Api.tenant.deletionStatus(({ data }) => {
+        if (data.code === 0) this.deletionStatus = data.data || {}
+      })
+    },
+    formatDate(value) {
+      return value ? new Date(value).toLocaleString('zh-CN') : '待平台审批'
+    },
+    requestDeletion() {
+      this.$confirm(`提交「${this.tenant.name}」删除申请？冷静期内可以取消。`, '删除空间', {
+        type: 'warning',
+        confirmButtonText: '提交申请'
+      }).then(() => {
+        this.deleting = true
+        Api.tenant.requestDeletion(this.deleteReason, ({ data }) => {
+          this.deleting = false
+          if (data.code === 0) {
+            this.deletionStatus = data.data
+            this.$message.success('删除申请已提交')
+          }
+        }, (err) => {
+          this.deleting = false
+          this.$message.error(err?.data?.msg || '删除申请失败')
+        })
+      })
+    },
+    cancelDeletion() {
+      Api.tenant.cancelDeletion(({ data }) => {
+        if (data.code === 0) {
+          this.deletionStatus = data.data
+          this.$message.success('删除申请已取消')
+        }
+      })
     }
   }
 }
@@ -272,6 +334,42 @@ export default {
   line-height: 1.7;
 }
 
+.danger-zone {
+  margin-top: 14px;
+  padding: 21px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  border: 1px solid #f0dada;
+  border-radius: 18px;
+  background: #fffafa;
+}
+
+.danger-kicker {
+  color: #bd5555;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.danger-zone h2 {
+  margin: 6px 0;
+  font-size: 18px;
+}
+
+.danger-zone p {
+  margin: 0;
+  color: #8a7777;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.danger-actions {
+  min-width: 310px;
+  display: flex;
+  gap: 8px;
+}
+
 .boundary-list {
   display: grid;
   gap: 10px;
@@ -316,6 +414,18 @@ export default {
 
   .detail-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 800px) {
+  .danger-zone {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .danger-actions {
+    min-width: 0;
+    width: 100%;
   }
 }
 </style>
