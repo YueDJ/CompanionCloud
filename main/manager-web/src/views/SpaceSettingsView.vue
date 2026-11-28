@@ -1,18 +1,17 @@
 <template>
   <div class="settings-view">
     <header class="page-header">
-      <p class="page-kicker">当前多租户边界</p>
+      <p class="page-kicker">空间信息与使用情况</p>
       <h1>空间设置</h1>
-      <p>空间隔离虚拟伙伴、人格、知识、声音和对话数据。当前阶段使用个人空间边界。</p>
+      <p>查看当前空间的基础信息和使用情况。</p>
     </header>
 
-    <section class="settings-grid">
+    <section class="settings-grid" :class="{ 'with-members': canViewMemberStats }">
       <article class="space-card primary">
         <span class="space-mark">{{ initial }}</span>
         <div>
           <span class="overline">当前空间</span>
           <h2>{{ tenant.name || '我的陪伴空间' }}</h2>
-          <p>空间编码：{{ tenant.code || '尚未加载' }}</p>
         </div>
         <span class="role-badge">{{ roleLabel }}</span>
       </article>
@@ -27,23 +26,18 @@
     <section class="detail-grid">
       <article class="settings-card">
         <div class="card-head"><b>空间身份</b><span>只读</span></div>
-        <label>
-          <span>空间名称</span>
-          <el-input :value="tenant.name || '我的陪伴空间'" disabled />
-        </label>
-        <label>
-          <span>我的空间身份</span>
-          <el-input :value="roleLabel" disabled />
-        </label>
-        <p class="helper">普通 owner 不能转移所有权；owner 转移和最终审批由平台超级管理员完成。</p>
-      </article>
-
-      <article class="settings-card">
-        <div class="card-head"><b>空间边界</b><span>正常</span></div>
-        <div class="boundary-list">
-          <div><i class="el-icon-s-custom"></i><span><b>虚拟伙伴</b><small>硬件终端与绑定关系只在当前空间可见</small></span></div>
-          <div><i class="el-icon-user"></i><span><b>人格</b><small>性格、声音、知识与记忆由当前空间共享</small></span></div>
-          <div><i class="el-icon-lock"></i><span><b>访问隔离</b><small>跨空间资源访问由后端租户上下文拦截</small></span></div>
+        <div class="identity-list">
+          <div class="identity-row">
+            <span>空间名称</span>
+            <strong>{{ tenant.name || '我的陪伴空间' }}</strong>
+            <el-tooltip content="如需修改空间名称，请联系平台管理员" placement="top">
+              <i class="el-icon-warning-outline identity-help" aria-label="空间名称修改说明"></i>
+            </el-tooltip>
+          </div>
+          <div class="identity-row">
+            <span>我的空间身份</span>
+            <strong>{{ roleLabel }}</strong>
+          </div>
         </div>
       </article>
     </section>
@@ -98,12 +92,20 @@ export default {
       return this.$store.state.tenantScope?.scopeType === 'member_scope' &&
         this.tenant.currentUserRole === 'owner'
     },
+    canViewMemberStats() {
+      return this.$store.state.tenantScope?.scopeType === 'platform_scope' ||
+        this.tenant.currentUserRole === 'owner' ||
+        this.tenant.currentUserRole === 'admin'
+    },
     usage() {
-      return [
+      const items = [
         { label: '虚拟伙伴', value: this.counts.partners, hint: '当前空间中的硬件终端' },
-        { label: '人格', value: this.counts.personas, hint: '可复用的伙伴身份' },
-        { label: '空间成员', value: this.counts.members, hint: '可协作的真人账号' }
+        { label: '人格', value: this.counts.personas, hint: '可复用的伙伴身份' }
       ]
+      if (this.canViewMemberStats) {
+        items.push({ label: '空间成员', value: this.counts.members, hint: '可协作的真人账号' })
+      }
+      return items
     }
   },
   mounted() {
@@ -112,10 +114,13 @@ export default {
   },
   methods: {
     async loadUsage() {
+      const membersRequest = this.canViewMemberStats
+        ? requestMembers()
+        : Promise.resolve([])
       const [partners, personas, members] = await Promise.all([
         loadPartners(),
         requestAgents(),
-        requestMembers()
+        membersRequest
       ])
       this.counts = {
         partners: partners.length,
@@ -190,8 +195,12 @@ export default {
 .settings-grid {
   margin-top: 24px;
   display: grid;
-  grid-template-columns: 1.5fr repeat(3, .5fr);
+  grid-template-columns: minmax(240px, 1.5fr) repeat(2, minmax(130px, .65fr));
   gap: 13px;
+}
+
+.settings-grid.with-members {
+  grid-template-columns: minmax(240px, 1.5fr) repeat(3, minmax(130px, .65fr));
 }
 
 .space-card,
@@ -247,12 +256,6 @@ export default {
   font-size: 19px;
 }
 
-.space-card p {
-  margin: 6px 0 0;
-  color: #8994a4;
-  font-size: 12px;
-}
-
 .role-badge {
   margin-left: auto;
   padding: 6px 9px;
@@ -290,7 +293,7 @@ export default {
 .detail-grid {
   margin-top: 14px;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 
@@ -307,31 +310,42 @@ export default {
 .card-head b { font-size: 15px; }
 .card-head span { color: #8c96a5; font-size: 12px; }
 
-.settings-card label {
-  margin-bottom: 15px;
-  display: block;
+.identity-list {
+  display: grid;
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid #edf0f5;
+  border-radius: 12px;
+  background: #edf0f5;
 }
 
-.settings-card label > span {
-  display: block;
-  margin-bottom: 8px;
-  color: #59677b;
+.identity-row {
+  min-height: 48px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #fff;
+}
+
+.identity-row > span {
+  width: 112px;
+  flex: none;
+  color: #7c8798;
   font-size: 12px;
+}
+
+.identity-row strong {
+  color: #34445c;
+  font-size: 13px;
   font-weight: 650;
-  text-align: left;
 }
 
-.settings-card .el-input__inner {
-  height: 42px;
-  border-radius: 10px;
-  background: #f8fafc;
-}
-
-.helper {
-  margin: 0;
-  color: #929baa;
-  font-size: 12px;
-  line-height: 1.7;
+.identity-help {
+  margin-left: auto;
+  color: #8c98aa;
+  font-size: 15px;
+  cursor: help;
 }
 
 .danger-zone {
@@ -370,41 +384,9 @@ export default {
   gap: 8px;
 }
 
-.boundary-list {
-  display: grid;
-  gap: 10px;
-}
-
-.boundary-list > div {
-  padding: 11px;
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  border-radius: 11px;
-  background: #f7f9fc;
-}
-
-.boundary-list i {
-  width: 20px;
-  color: #2f6bff;
-  font-size: 15px;
-}
-
-.boundary-list b {
-  display: block;
-  color: #44546c;
-  font-size: 12px;
-}
-
-.boundary-list small {
-  display: block;
-  margin-top: 4px;
-  color: #8b95a4;
-  font-size: 12px;
-}
-
 @media (max-width: 1000px) {
-  .settings-grid {
+  .settings-grid,
+  .settings-grid.with-members {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 

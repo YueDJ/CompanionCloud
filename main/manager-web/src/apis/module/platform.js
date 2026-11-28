@@ -33,6 +33,7 @@ export default {
   },
   tenant: (tenantId, callback, failCallback) => request(`/platform/tenants/${tenantId}`, 'GET', null, callback, failCallback),
   createTenant: (payload, callback, failCallback) => request('/platform/tenants', 'POST', payload, callback, failCallback),
+  updateTenantQuotas: (tenantId, payload, callback, failCallback) => request(`/platform/tenants/${tenantId}/quotas`, 'PUT', payload, callback, failCallback),
   transferOwner: (tenantId, username, callback, failCallback) => request(`/platform/tenants/${tenantId}/owner`, 'POST', { username }, callback, failCallback),
   inviteOwner: (tenantId, username, callback, failCallback) => request(`/platform/tenants/${tenantId}/owner/invitation`, 'POST', { username }, callback, failCallback),
   suspendTenant: (tenantId, callback, failCallback) => request(`/platform/tenants/${tenantId}/suspend`, 'POST', null, callback, failCallback),
