@@ -31,6 +31,9 @@ class TenantScopeEnforcementTest {
 
         assertTrue(filter.requiresTenantScope("/agent/list"));
         assertTrue(filter.requiresTenantScope("/tenant/current"));
+        assertTrue(filter.requiresTenantScope("/models/space-catalog"));
+        assertFalse(filter.requiresTenantScope("/platform/models/list"));
+        assertFalse(filter.requiresTenantScope("/platform/ttsVoice"));
         assertFalse(filter.requiresTenantScope("/platform/overview"));
         assertFalse(filter.requiresTenantScope("/auth/context"));
         assertFalse(filter.requiresTenantScope("/user/info"));

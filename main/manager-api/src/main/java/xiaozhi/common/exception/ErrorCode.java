@@ -281,4 +281,6 @@ public interface ErrorCode {
     int TENANT_DEVICE_QUOTA_EXCEEDED = 10221; // 当前空间伙伴配额已满
     int TENANT_AGENT_QUOTA_BELOW_USAGE = 10222; // 人格配额不能低于当前使用量
     int TENANT_DEVICE_QUOTA_BELOW_USAGE = 10223; // 伙伴配额不能低于当前使用量
+    int MODEL_NOT_SPACE_SELECTABLE = 10224; // 该模型类型不能开放给空间使用者选择
+    int MODEL_SPACE_DISPLAY_NAME_REQUIRED = 10225; // 向空间开放模型前必须设置展示名称
 }

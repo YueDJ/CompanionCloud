@@ -30,6 +30,48 @@ test('platform mode remains visibly distinct and provides a full-space return ac
   assert.match(shell, /clearTenantContext/)
 })
 
+test('model services are available only to platform administrators', () => {
+  const shell = read('src/components/AppShell.vue')
+  const router = read('src/router/index.js')
+  const api = read('src/apis/module/model.js')
+  const platformController = read(
+    '../manager-api/src/main/java/xiaozhi/modules/model/controller/PlatformModelController.java'
+  )
+
+  assert.match(shell, /showPlatformManagement[\s\S]*path: '\/model-config', label: '模型服务'/)
+  assert.match(router, /name: 'ModelConfig',[\s\S]*requiresPlatformAdmin: true/)
+  assert.match(router, /verifyPlatformAdmin\(next, scope\)/)
+  assert.match(router, /data\.data\.platformAdmin/)
+  assert.match(router, /!requiresPlatformAdmin/)
+  assert.match(platformController, /@RequiresPermissions\("sys:role:superAdmin"\)/)
+  assert.match(platformController, /@RequestMapping\("\/platform\/models"\)/)
+  assert.match(api, /platform\/models\/list/)
+  assert.match(read('src/apis/module/timbre.js'), /platform\/ttsVoice/)
+})
+
+test('persona configuration consumes the platform-approved space catalog', () => {
+  const roleConfig = read('src/views/roleConfig.vue')
+  const platformConfig = read('src/views/ModelConfig.vue')
+  const editDialog = read('src/components/ModelEditDialog.vue')
+  const addDialog = read('src/components/AddModelDialog.vue')
+  const api = read('src/apis/module/model.js')
+  const controller = read('../manager-api/src/main/java/xiaozhi/modules/model/controller/ModelController.java')
+
+  assert.match(roleConfig, /Api\.model\.getSpaceCatalog/)
+  assert.doesNotMatch(roleConfig, /Api\.model\.getModelNames\(/)
+  assert.doesNotMatch(roleConfig, /models\.slice\(4\)/)
+  assert.match(roleConfig, /capabilityField\(capability\.capability\)/)
+  assert.match(roleConfig, /roleConfig\.capability\.\$\{capability\.capability\}/)
+  assert.doesNotMatch(roleConfig, /roleConfig\.vad.*roleConfig\.asr/s)
+  assert.match(platformConfig, /handleSpaceAvailabilityChange/)
+  assert.match(editDialog, /spaceDisplayName/)
+  assert.match(addDialog, /spaceDisplayName/)
+  assert.match(api, /models\/space-catalog/)
+  assert.match(api, /platform\/models\/list/)
+  assert.match(api, /platform\/models\/space-availability/)
+  assert.match(controller, /@GetMapping\("\/space-catalog"\)/)
+})
+
 test('dual-role users keep member navigation after opening the platform console', () => {
   const shell = read('src/components/AppShell.vue')
   const platform = read('src/views/PlatformView.vue')

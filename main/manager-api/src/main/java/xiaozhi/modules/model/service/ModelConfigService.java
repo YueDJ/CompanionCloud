@@ -6,6 +6,7 @@ import java.util.Map;
 import xiaozhi.common.page.PageData;
 import xiaozhi.common.service.BaseService;
 import xiaozhi.modules.model.dto.LlmModelBasicInfoDTO;
+import xiaozhi.modules.model.dto.ModelCapabilityDTO;
 import xiaozhi.modules.model.dto.ModelBasicInfoDTO;
 import xiaozhi.modules.model.dto.ModelConfigBodyDTO;
 import xiaozhi.modules.model.dto.ModelConfigDTO;
@@ -17,11 +18,22 @@ public interface ModelConfigService extends BaseService<ModelConfigEntity> {
 
     List<LlmModelBasicInfoDTO> getLlmModelCodeList(String modelName);
 
+    /**
+     * 获取当前空间可选择的模型能力目录。
+     *
+     * @return 不含供应商配置和凭证的能力目录
+     */
+    List<ModelCapabilityDTO> getSpaceCatalog();
+
+    boolean isSpaceModelSelectable(String modelId, String modelType);
+
     PageData<ModelConfigDTO> getPageList(String modelType, String modelName, String page, String limit);
 
     ModelConfigDTO add(String modelType, String provideCode, ModelConfigBodyDTO modelConfigBodyDTO);
 
     ModelConfigDTO edit(String modelType, String provideCode, String id, ModelConfigBodyDTO modelConfigBodyDTO);
+
+    void updateSpaceAvailability(String id, Integer spaceAvailable);
 
     void delete(String id);
 

@@ -32,7 +32,7 @@ export default {
     }).toString();
 
     RequestService.sendRequest()
-      .url(`${getServiceUrl()}/models/list?${queryParams}`)
+      .url(`${getServiceUrl()}/platform/models/list?${queryParams}`)
       .method('GET')
       .success((res) => {
         RequestService.clearRequestTime()
@@ -48,7 +48,7 @@ export default {
   // 获取模型供应器列表
   getModelProviders(modelType, callback) {
     RequestService.sendRequest()
-      .url(`${getServiceUrl()}/models/${modelType}/provideTypes`)
+      .url(`${getServiceUrl()}/platform/models/${modelType}/provideTypes`)
       .method('GET')
       .success((res) => {
         RequestService.clearRequestTime()
@@ -75,11 +75,13 @@ export default {
       configJson: formData.configJson,
       docLink: formData.docLink,
       remark: formData.remark,
-      sort: formData.sort || 0
+      sort: formData.sort || 0,
+      spaceAvailable: formData.spaceAvailable ? 1 : 0,
+      spaceDisplayName: formData.spaceDisplayName || ''
     };
 
     RequestService.sendRequest()
-      .url(`${getServiceUrl()}/models/${modelType}/${provideCode}`)
+      .url(`${getServiceUrl()}/platform/models/${modelType}/${provideCode}`)
       .method('POST')
       .data(postData)
       .success((res) => {
@@ -97,7 +99,7 @@ export default {
   // 删除模型配置
   deleteModel(id, callback) {
     RequestService.sendRequest()
-      .url(`${getServiceUrl()}/models/${id}`)
+      .url(`${getServiceUrl()}/platform/models/${id}`)
       .method('DELETE')
       .success((res) => {
         RequestService.clearRequestTime()
@@ -180,6 +182,20 @@ export default {
     }
     request.send();
   },
+  // 获取当前空间可选择的模型能力目录
+  getSpaceCatalog(callback, onTerminalFailure) {
+    RequestService.sendRequest()
+      .url(`${getServiceUrl()}/models/space-catalog`)
+      .method('GET')
+      .success((res) => {
+        RequestService.clearRequestTime()
+        callback(res)
+      })
+      .fail((error) => {
+        RequestService.clearRequestTime()
+        if (onTerminalFailure) onTerminalFailure(error)
+      }).send()
+  },
   // 获取模型音色列表
   getModelVoices(modelId, voiceName, callback, onTerminalFailure, retryCount = 0, retryStartedAt = 0) {
     const retryWindowStartedAt = retryStartedAt || Date.now();
@@ -220,7 +236,7 @@ export default {
   // 获取单个模型配置
   getModelConfig(id, callback) {
     RequestService.sendRequest()
-      .url(`${getServiceUrl()}/models/${id}`)
+      .url(`${getServiceUrl()}/platform/models/${id}`)
       .method('GET')
       .success((res) => {
         RequestService.clearRequestTime()
@@ -237,7 +253,7 @@ export default {
   // 启用/禁用模型状态
   updateModelStatus(id, status, callback) {
     RequestService.sendRequest()
-      .url(`${getServiceUrl()}/models/enable/${id}/${status}`)
+      .url(`${getServiceUrl()}/platform/models/enable/${id}/${status}`)
       .method('PUT')
       .success((res) => {
         RequestService.clearRequestTime()
@@ -259,7 +275,7 @@ export default {
       configJson: formData.configJson
     };
     RequestService.sendRequest()
-      .url(`${getServiceUrl()}/models/${modelType}/${provideCode}/${id}`)
+      .url(`${getServiceUrl()}/platform/models/${modelType}/${provideCode}/${id}`)
       .method('PUT')
       .data(payload)
       .success((res) => {
@@ -274,10 +290,27 @@ export default {
         });
       }).send();
   },
+  // 设置模型是否开放给空间使用者
+  updateSpaceAvailability(id, status, callback) {
+    RequestService.sendRequest()
+      .url(`${getServiceUrl()}/platform/models/space-availability/${id}/${status}`)
+      .method('PUT')
+      .success((res) => {
+        RequestService.clearRequestTime()
+        callback(res)
+      })
+      .networkFail((err) => {
+        console.error('更新空间可用状态失败:', err)
+        this.$message.error(err.msg || '更新空间可用状态失败')
+        RequestService.reAjaxFun(() => {
+          this.updateSpaceAvailability(id, status, callback)
+        })
+      }).send()
+  },
   // 设置默认模型
   setDefaultModel(id, callback) {
     RequestService.sendRequest()
-      .url(`${getServiceUrl()}/models/default/${id}`)
+      .url(`${getServiceUrl()}/platform/models/default/${id}`)
       .method('PUT')
       .success((res) => {
         RequestService.clearRequestTime()
@@ -306,7 +339,7 @@ export default {
     if (params.limit !== undefined) queryParams.append('limit', params.limit);
 
     RequestService.sendRequest()
-      .url(`${getServiceUrl()}/models/provider?${queryParams.toString()}`)
+      .url(`${getServiceUrl()}/platform/models/provider?${queryParams.toString()}`)
       .method('GET')
       .success((res) => {
         RequestService.clearRequestTime();
@@ -335,7 +368,7 @@ export default {
     };
 
     RequestService.sendRequest()
-      .url(`${getServiceUrl()}/models/provider`)
+      .url(`${getServiceUrl()}/platform/models/provider`)
       .method('POST')
       .data(postData)
       .success((res) => {
@@ -367,7 +400,7 @@ export default {
     };
 
     RequestService.sendRequest()
-      .url(`${getServiceUrl()}/models/provider`)
+      .url(`${getServiceUrl()}/platform/models/provider`)
       .method('PUT')
       .data(putData)
       .success((res) => {
@@ -384,7 +417,7 @@ export default {
   // 删除
   deleteModelProviderByIds(ids, callback) {
     RequestService.sendRequest()
-      .url(`${getServiceUrl()}/models/provider/delete`)
+      .url(`${getServiceUrl()}/platform/models/provider/delete`)
       .method('POST')
       .data(ids)
       .success((res) => {

@@ -34,7 +34,7 @@ import xiaozhi.modules.timbre.vo.TimbreDetailsVO;
  */
 @AllArgsConstructor
 @RestController
-@RequestMapping("/ttsVoice")
+@RequestMapping("/platform/ttsVoice")
 @Tag(name = "音色管理")
 public class TimbreController {
     private final TimbreService timbreService;
