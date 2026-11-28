@@ -66,7 +66,7 @@ import xiaozhi.modules.sys.enums.SuperAdminEnum;
 import xiaozhi.modules.timbre.service.TimbreService;
 import xiaozhi.modules.tenant.service.TenantAccessGuard;
 import xiaozhi.modules.voiceclone.entity.VoiceCloneEntity;
-import xiaozhi.modules.voiceclone.service.VoiceCloneService;
+import xiaozhi.modules.voiceclone.dao.VoiceCloneDao;
 
 @Service
 @AllArgsConstructor
@@ -87,7 +87,7 @@ public class AgentServiceImpl extends BaseServiceImpl<AgentDao, AgentEntity> imp
     private final AgentSnapshotService agentSnapshotService;
     private final TenantAccessGuard tenantAccessGuard;
     private final KnowledgeBaseService knowledgeBaseService;
-    private final VoiceCloneService voiceCloneService;
+    private final VoiceCloneDao voiceCloneDao;
 
     @Override
     public PageData<AgentEntity> adminAgentList(Map<String, Object> params) {
@@ -745,7 +745,7 @@ public class AgentServiceImpl extends BaseServiceImpl<AgentDao, AgentEntity> imp
         if (StringUtils.isBlank(voiceId) || timbreModelService.get(voiceId) != null) {
             return;
         }
-        VoiceCloneEntity voiceClone = voiceCloneService.selectById(voiceId);
+        VoiceCloneEntity voiceClone = voiceCloneDao.selectById(voiceId);
         if (voiceClone == null || !tenantId.equals(voiceClone.getTenantId())) {
             throw new RenException(ErrorCode.VOICE_RESOURCE_NO_PERMISSION);
         }
