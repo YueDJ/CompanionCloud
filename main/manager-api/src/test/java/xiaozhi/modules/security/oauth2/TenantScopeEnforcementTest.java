@@ -49,13 +49,13 @@ class TenantScopeEnforcementTest {
     }
 
     @Test
-    void platformScopeDoesNotGrantOrdinaryMemberAdministration() {
+    void platformScopeGrantsMemberAdministrationWhileOwnerRemainsProtected() {
         TenantScopeService scopeService = mock(TenantScopeService.class);
         TenantScopeVO scope = new TenantScopeVO();
         scope.setScopeType(TenantScopeVO.PLATFORM_SCOPE);
         scope.setTenantId("tenant-a");
         when(scopeService.requireCurrentScope()).thenReturn(scope);
-        assertFalse(TenantAccessGuard.canManageMembers(scope));
+        assertTrue(TenantAccessGuard.canManageMembers(scope));
         TenantScopeVO owner = new TenantScopeVO();
         owner.setScopeType(TenantScopeVO.MEMBER_SCOPE);
         owner.setRole("owner");
@@ -68,7 +68,7 @@ class TenantScopeEnforcementTest {
         assertMatrix("owner", TenantScopeVO.MEMBER_SCOPE, true, true);
         assertMatrix("admin", TenantScopeVO.MEMBER_SCOPE, true, false);
         assertMatrix("member", TenantScopeVO.MEMBER_SCOPE, false, false);
-        assertMatrix("owner", TenantScopeVO.PLATFORM_SCOPE, true, false);
+        assertMatrix("owner", TenantScopeVO.PLATFORM_SCOPE, true, true);
     }
 
     @Test

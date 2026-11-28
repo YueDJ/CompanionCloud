@@ -14,8 +14,10 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 
 import xiaozhi.common.exception.ErrorCode;
 import xiaozhi.common.exception.RenException;
+import xiaozhi.common.utils.UsernameUtils;
 import xiaozhi.modules.auth.vo.TenantScopeVO;
 import xiaozhi.modules.platform.dto.CreatePlatformTenantDTO;
+import xiaozhi.modules.platform.dto.UpdateTenantQuotaDTO;
 import xiaozhi.modules.platform.service.PlatformAdminService;
 import xiaozhi.modules.platform.service.PlatformAuditService;
 import xiaozhi.modules.platform.service.PlatformTenantService;
@@ -31,8 +33,10 @@ import xiaozhi.modules.tenant.entity.TenantDeleteJobEntity;
 import xiaozhi.modules.tenant.entity.TenantEntity;
 import xiaozhi.modules.tenant.service.TenantInvitationService;
 import xiaozhi.modules.tenant.service.TenantMembershipService;
+import xiaozhi.modules.tenant.service.TenantQuotaService;
 import xiaozhi.modules.tenant.service.TenantScopeService;
 import xiaozhi.modules.tenant.vo.InvitationCreatedVO;
+import xiaozhi.modules.tenant.vo.TenantQuotaSnapshot;
 import xiaozhi.common.tenant.TenantContext;
 
 @Service
@@ -45,12 +49,14 @@ public class PlatformTenantServiceImpl implements PlatformTenantService {
     private final TenantMembershipService membershipService;
     private final TenantInvitationService invitationService;
     private final TenantScopeService scopeService;
+    private final TenantQuotaService quotaService;
     private final JdbcTemplate jdbcTemplate;
 
     public PlatformTenantServiceImpl(PlatformAdminService platformAdminService,
             PlatformAuditService auditService, TenantDao tenantDao, TenantDeleteJobDao deleteJobDao,
             SysUserDao userDao, TenantMembershipService membershipService,
             TenantInvitationService invitationService, TenantScopeService scopeService,
+            TenantQuotaService quotaService,
             JdbcTemplate jdbcTemplate) {
         this.platformAdminService = platformAdminService;
         this.auditService = auditService;
@@ -60,6 +66,7 @@ public class PlatformTenantServiceImpl implements PlatformTenantService {
         this.membershipService = membershipService;
         this.invitationService = invitationService;
         this.scopeService = scopeService;
+        this.quotaService = quotaService;
         this.jdbcTemplate = jdbcTemplate;
     }
 
@@ -136,6 +143,29 @@ public class PlatformTenantServiceImpl implements PlatformTenantService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    public PlatformTenantVO updateQuotas(String tenantId, UpdateTenantQuotaDTO dto) {
+        platformAdminService.requirePlatformAdmin();
+        TenantEntity tenant = requireTenant(tenantId);
+        if (!Integer.valueOf(1).equals(tenant.getStatus())) {
+            throw new RenException(ErrorCode.TENANT_LIFECYCLE_CONFLICT);
+        }
+        Integer oldMaxDevices = tenant.getMaxDevices();
+        Integer oldMaxAgents = tenant.getMaxAgents();
+        TenantQuotaSnapshot updated = quotaService.updateLimits(
+                tenantId, dto.getMaxDevices(), dto.getMaxAgents());
+        auditService.requireRecord("PLATFORM_TENANT_QUOTA_UPDATE", tenantId, "success",
+                Map.of(
+                        "oldMaxDevices", oldMaxDevices == null ? 0 : oldMaxDevices,
+                        "newMaxDevices", updated.maxDevices(),
+                        "oldMaxAgents", oldMaxAgents == null ? 0 : oldMaxAgents,
+                        "newMaxAgents", updated.maxAgents(),
+                        "deviceCount", updated.deviceCount(),
+                        "agentCount", updated.agentCount()));
+        return toVO(requireTenant(tenantId));
+    }
+
+    @Override
     public TenantScopeVO enter(String tenantId) {
         platformAdminService.requirePlatformAdmin();
         TenantEntity tenant = requireTenant(tenantId);
@@ -159,8 +189,9 @@ public class PlatformTenantServiceImpl implements PlatformTenantService {
         if (!Integer.valueOf(1).equals(tenant.getStatus())) {
             throw new RenException(ErrorCode.TENANT_LIFECYCLE_CONFLICT);
         }
+        String normalizedUsername = UsernameUtils.normalize(targetUsername);
         SysUserEntity target = userDao.selectOne(new LambdaQueryWrapper<SysUserEntity>()
-                .eq(SysUserEntity::getUsername, targetUsername));
+                .apply("LOWER(username) = {0}", normalizedUsername));
         if (target == null || !Integer.valueOf(1).equals(target.getStatus())) {
             throw new RenException(ErrorCode.RESOURCE_NOT_FOUND, "目标 owner 账号不存在或已停用");
         }

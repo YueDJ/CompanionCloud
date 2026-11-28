@@ -277,4 +277,8 @@ public interface ErrorCode {
     int TENANT_OWNER_CONFLICT = 10217; // 空间 owner 权威字段与成员关系不一致
     int TENANT_LIFECYCLE_CONFLICT = 10218; // 当前空间状态不允许该操作
     int AUDIT_WRITE_FAILED = 10219; // 审计写入失败，高风险操作已阻止
+    int TENANT_AGENT_QUOTA_EXCEEDED = 10220; // 当前空间人格配额已满
+    int TENANT_DEVICE_QUOTA_EXCEEDED = 10221; // 当前空间伙伴配额已满
+    int TENANT_AGENT_QUOTA_BELOW_USAGE = 10222; // 人格配额不能低于当前使用量
+    int TENANT_DEVICE_QUOTA_BELOW_USAGE = 10223; // 伙伴配额不能低于当前使用量
 }

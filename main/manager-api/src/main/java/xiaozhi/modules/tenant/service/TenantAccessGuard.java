@@ -62,7 +62,8 @@ public class TenantAccessGuard {
 
     public static boolean canManageMembers(TenantScopeVO scope) {
         return scope != null
-                && TenantScopeVO.MEMBER_SCOPE.equals(scope.getScopeType())
-                && TenantRole.OWNER.value().equals(scope.getRole());
+                && (TenantScopeVO.PLATFORM_SCOPE.equals(scope.getScopeType())
+                        || (TenantScopeVO.MEMBER_SCOPE.equals(scope.getScopeType())
+                                && TenantRole.OWNER.value().equals(scope.getRole())));
     }
 }

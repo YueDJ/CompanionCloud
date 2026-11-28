@@ -26,6 +26,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 
 import xiaozhi.common.exception.ErrorCode;
 import xiaozhi.common.exception.RenException;
+import xiaozhi.common.utils.UsernameUtils;
 import xiaozhi.modules.platform.service.PlatformAuditService;
 import xiaozhi.modules.security.password.PasswordUtils;
 import xiaozhi.modules.security.service.SysUserTokenService;
@@ -89,6 +90,25 @@ public class TenantInvitationServiceImpl implements TenantInvitationService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    public InvitationCreatedVO resend(String tenantId, Long inviteId, Long actorUserId) {
+        TenantInviteEntity previous = inviteDao.selectOne(new LambdaQueryWrapper<TenantInviteEntity>()
+                .eq(TenantInviteEntity::getId, inviteId)
+                .eq(TenantInviteEntity::getTenantId, tenantId));
+        if (previous == null) {
+            throw new RenException(ErrorCode.RESOURCE_NOT_FOUND, "邀请不存在");
+        }
+        if (ACCEPTED.equals(previous.getStatus())) {
+            throw new RenException(ErrorCode.TENANT_MEMBER_EXISTS);
+        }
+        TenantRole role = TenantRole.from(previous.getRole());
+        if (role == TenantRole.OWNER) {
+            throw new RenException(ErrorCode.NO_PERMISSION);
+        }
+        return issue(tenantId, previous.getTargetType(), previous.getTarget(), role, actorUserId);
+    }
+
+    @Override
     public InvitationInfoVO getInfo(String rawToken) {
         TenantInviteEntity invite = requireValidInvite(rawToken);
         TenantEntity tenant = tenantDao.selectById(invite.getTenantId());
@@ -102,34 +122,35 @@ public class TenantInvitationServiceImpl implements TenantInvitationService {
         info.setStatus(invite.getStatus());
         info.setExpiresAt(invite.getExpiresAt());
         info.setExistingAccount(userDao.selectCount(new LambdaQueryWrapper<SysUserEntity>()
-                .eq(SysUserEntity::getUsername, invite.getTarget())) > 0);
+                .apply("LOWER(username) = {0}", UsernameUtils.normalize(invite.getTarget()))) > 0);
         return info;
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public TenantInfoVO accept(String rawToken, String bearerToken, String username, String password) {
-        TenantInviteEntity invite = requireValidInvite(rawToken);
-        TenantEntity tenant = tenantDao.selectById(invite.getTenantId());
+        TenantInviteEntity pendingInvite = requireValidInvite(rawToken);
+        TenantEntity tenant = lockTenant(pendingInvite.getTenantId());
         if (tenant == null || !Integer.valueOf(1).equals(tenant.getStatus())) {
             throw new RenException(ErrorCode.TENANT_NOT_FOUND);
         }
+        TenantInviteEntity invite = requireLockedValidInvite(pendingInvite.getId(), rawToken);
         String normalizedUsername = normalizeTarget("username", username);
         if (!normalizeTarget(invite.getTargetType(), invite.getTarget()).equals(normalizedUsername)) {
             throw new RenException(ErrorCode.INVITATION_TARGET_MISMATCH);
         }
 
-        SysUserEntity user = userDao.selectOne(new LambdaQueryWrapper<SysUserEntity>()
-                .eq(SysUserEntity::getUsername, normalizedUsername));
+        SysUserEntity user = findUserByUsername(normalizedUsername);
         if (user != null) {
             if (!Integer.valueOf(1).equals(user.getStatus())) {
                 throw new RenException(ErrorCode.ACCOUNT_DISABLE);
             }
-            String tokenUsername = StringUtils.isBlank(bearerToken)
+            var loggedInUser = StringUtils.isBlank(bearerToken)
                     ? null
-                    : tokenService.getUserByToken(bearerToken).getUsername();
+                    : tokenService.getUserByToken(bearerToken);
+            String tokenUsername = loggedInUser == null ? null : loggedInUser.getUsername();
             if (tokenUsername != null) {
-                tokenUsername = tokenUsername.trim().toLowerCase(Locale.ROOT);
+                tokenUsername = UsernameUtils.normalize(tokenUsername);
             }
             if (!normalizedUsername.equals(tokenUsername)) {
                 throw new RenException(ErrorCode.INVITATION_TARGET_MISMATCH,
@@ -237,12 +258,26 @@ public class TenantInvitationServiceImpl implements TenantInvitationService {
 
     private InvitationCreatedVO issue(String tenantId, String targetType, String target,
             TenantRole role, Long actorUserId) {
-        TenantEntity tenant = tenantDao.selectById(tenantId);
+        TenantEntity tenant = lockTenant(tenantId);
         if (tenant == null || !Integer.valueOf(1).equals(tenant.getStatus())) {
             throw new RenException(ErrorCode.TENANT_LIFECYCLE_CONFLICT);
         }
         String normalizedType = StringUtils.defaultIfBlank(targetType, "username").toLowerCase(Locale.ROOT);
         String normalizedTarget = normalizeTarget(normalizedType, target);
+        if (role == TenantRole.OWNER && tenant.getOwnerUserId() != null) {
+            throw new RenException(ErrorCode.TENANT_OWNER_CONFLICT);
+        }
+        if ("username".equals(normalizedType)) {
+            SysUserEntity existingUser = findUserByUsername(normalizedTarget);
+            if (role == TenantRole.OWNER && existingUser != null
+                    && !Integer.valueOf(1).equals(existingUser.getStatus())) {
+                throw new RenException(ErrorCode.ACCOUNT_DISABLE);
+            }
+            if (existingUser != null && role != TenantRole.OWNER
+                    && membershipService.findActive(tenantId, existingUser.getId()) != null) {
+                throw new RenException(ErrorCode.TENANT_MEMBER_EXISTS);
+            }
+        }
         LambdaQueryWrapper<TenantInviteEntity> pendingQuery = new LambdaQueryWrapper<TenantInviteEntity>()
                 .eq(TenantInviteEntity::getTenantId, tenantId)
                 .eq(TenantInviteEntity::getStatus, PENDING);
@@ -297,6 +332,30 @@ public class TenantInvitationServiceImpl implements TenantInvitationService {
         return invite;
     }
 
+    private TenantInviteEntity requireLockedValidInvite(Long inviteId, String rawToken) {
+        TenantInviteEntity invite = inviteDao.selectOne(new LambdaQueryWrapper<TenantInviteEntity>()
+                .eq(TenantInviteEntity::getId, inviteId)
+                .eq(TenantInviteEntity::getTokenHash, sha256(rawToken))
+                .eq(TenantInviteEntity::getStatus, PENDING)
+                .last("FOR UPDATE"));
+        if (invite == null || invite.getExpiresAt() == null
+                || !invite.getExpiresAt().after(new Date())) {
+            throw new RenException(ErrorCode.INVITATION_INVALID);
+        }
+        return invite;
+    }
+
+    private TenantEntity lockTenant(String tenantId) {
+        return tenantDao.selectOne(new LambdaQueryWrapper<TenantEntity>()
+                .eq(TenantEntity::getId, tenantId)
+                .last("FOR UPDATE"));
+    }
+
+    private SysUserEntity findUserByUsername(String normalizedUsername) {
+        return userDao.selectOne(new LambdaQueryWrapper<SysUserEntity>()
+                .apply("LOWER(username) = {0}", normalizedUsername));
+    }
+
     private String effectiveStatus(TenantInviteEntity invite) {
         if (PENDING.equals(invite.getStatus()) && invite.getExpiresAt() != null
                 && !invite.getExpiresAt().after(new Date())) {
@@ -311,7 +370,7 @@ public class TenantInvitationServiceImpl implements TenantInvitationService {
         }
         String trimmed = target.trim();
         if ("email".equals(type) || "username".equals(type)) {
-            return trimmed.toLowerCase(Locale.ROOT);
+            return UsernameUtils.normalize(trimmed);
         }
         return trimmed.replace(" ", "");
     }

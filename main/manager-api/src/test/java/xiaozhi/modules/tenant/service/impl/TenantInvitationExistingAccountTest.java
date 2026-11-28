@@ -46,6 +46,7 @@ class TenantInvitationExistingAccountTest {
         PlatformAuditService auditService = mock(PlatformAuditService.class);
         when(inviteDao.selectOne(any())).thenReturn(invite);
         when(tenantDao.selectById("tenant-new")).thenReturn(tenant);
+        when(tenantDao.selectOne(any())).thenReturn(tenant);
         when(userDao.selectOne(any())).thenReturn(admin);
         when(userDao.selectCount(any())).thenReturn(1L);
         when(tokenService.getUserByToken("valid-token")).thenReturn(userDto("ydj"));

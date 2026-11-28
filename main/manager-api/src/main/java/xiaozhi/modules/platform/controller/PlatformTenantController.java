@@ -7,6 +7,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -18,6 +19,7 @@ import xiaozhi.common.utils.Result;
 import xiaozhi.modules.auth.vo.TenantScopeVO;
 import xiaozhi.modules.platform.dto.CreatePlatformTenantDTO;
 import xiaozhi.modules.platform.dto.TransferTenantOwnerDTO;
+import xiaozhi.modules.platform.dto.UpdateTenantQuotaDTO;
 import xiaozhi.modules.platform.service.PlatformTenantService;
 import xiaozhi.modules.platform.vo.PlatformOverviewVO;
 import xiaozhi.modules.platform.vo.PlatformTenantCreatedVO;
@@ -59,6 +61,12 @@ public class PlatformTenantController {
     public Result<PlatformTenantCreatedVO> create(
             @RequestBody @Validated CreatePlatformTenantDTO dto) {
         return new Result<PlatformTenantCreatedVO>().ok(platformTenantService.create(dto));
+    }
+
+    @PutMapping("/tenants/{tenantId}/quotas")
+    public Result<PlatformTenantVO> updateQuotas(@PathVariable String tenantId,
+            @RequestBody @Validated UpdateTenantQuotaDTO dto) {
+        return new Result<PlatformTenantVO>().ok(platformTenantService.updateQuotas(tenantId, dto));
     }
 
     @PostMapping("/tenants/{tenantId}/owner")
