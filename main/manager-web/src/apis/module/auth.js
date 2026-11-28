@@ -30,6 +30,11 @@ export default {
       .url(`${getServiceUrl()}/auth/tenant-scope/logout`)
       .method('POST'), callback, failCallback)
   },
+  userCandidates(keyword, callback, failCallback) {
+    return send(RequestService.sendRequest()
+      .url(`${getServiceUrl()}/auth/user-candidates?keyword=${encodeURIComponent(keyword)}`)
+      .method('GET'), callback, failCallback)
+  },
   getInvitation(token, callback, failCallback) {
     return send(RequestService.sendRequest()
       .url(`${getServiceUrl()}/auth/invitations/${encodeURIComponent(token)}`)

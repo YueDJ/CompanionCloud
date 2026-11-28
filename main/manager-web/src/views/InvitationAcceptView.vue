@@ -25,7 +25,7 @@
         </div>
         <template v-else>
           <label>用户名</label>
-          <el-input v-model="form.username" :placeholder="info.target" />
+          <el-input :value="info.target" disabled />
           <label>设置密码</label>
           <el-input v-model="form.password" type="password" show-password placeholder="至少8位，包含大写、小写字母和数字" />
           <p class="hint">无账号用户通过邀请创建账号；已有账号必须先登录，再打开此链接接受邀请。</p>
@@ -126,7 +126,7 @@ export default {
       this.submitting = true
       const payload = this.loggedInAsTarget
         ? { username: this.info.target }
-        : this.form
+        : { username: this.info.target, password: this.form.password }
       Api.auth.acceptInvitation(this.$route.params.token, payload, ({ data }) => {
         this.submitting = false
         if (data.code !== 0) return

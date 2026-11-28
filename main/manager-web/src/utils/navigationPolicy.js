@@ -11,7 +11,7 @@ export function getNavigationCapabilities({
     hasMemberships,
     hasSpaceContext,
     showSpaceNavigation: hasSpaceContext,
-    showMemberManagement: !platformMode && tenantRole === 'owner',
+    showMemberManagement: platformMode || tenantRole === 'owner' || tenantRole === 'admin',
     showSpaceSettings: hasSpaceContext,
     showPlatformManagement: Boolean(platformAdmin)
   }
