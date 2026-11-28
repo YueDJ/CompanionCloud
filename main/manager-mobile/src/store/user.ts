@@ -45,6 +45,7 @@ export const useUserStore = defineStore(
       userInfo.value = { ...userInfoState }
       uni.removeStorageSync('userInfo')
       uni.removeStorageSync('token')
+      uni.removeStorageSync('tenantScope')
     }
     /**
      * 获取用户信息

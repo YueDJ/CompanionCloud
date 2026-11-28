@@ -74,9 +74,39 @@
               </el-dropdown-menu>
             </el-dropdown>
             <span v-else class="role-static">{{ roleLabel(member.tenantRole) }}</span>
+            <el-button
+              v-if="canManageMembers && member.tenantRole !== 'owner' && member.id !== userInfo.id"
+              type="text"
+              class="remove-button"
+              @click="removeMember(member)"
+            >移出</el-button>
           </div>
         </article>
       </div>
+    </section>
+
+    <section v-if="canManageMembers" class="members-panel invitations-panel">
+      <div class="panel-head">
+        <div>
+          <h2>邀请记录</h2>
+          <p>一次性链接绑定当前空间和角色，接受后立即失效。</p>
+        </div>
+      </div>
+      <el-table :data="invitations" size="small">
+        <el-table-column prop="target" label="邀请目标" min-width="180" />
+        <el-table-column label="角色" width="100">
+          <template slot-scope="{ row }">{{ roleLabel(row.role) }}</template>
+        </el-table-column>
+        <el-table-column prop="status" label="状态" width="100" />
+        <el-table-column label="过期时间" min-width="170">
+          <template slot-scope="{ row }">{{ formatDate(row.expiresAt) }}</template>
+        </el-table-column>
+        <el-table-column label="操作" width="90">
+          <template slot-scope="{ row }">
+            <el-button v-if="row.status === 'pending'" type="text" class="remove-button" @click="revokeInvite(row)">撤销</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
     </section>
 
     <el-dialog
@@ -88,18 +118,10 @@
       <template slot="title">
         <div class="dialog-title"><span><i class="el-icon-user"></i></span>邀请空间成员</div>
       </template>
-      <p class="dialog-copy">创建一个可直接登录的空间账号，并选择它可以使用哪些能力。</p>
+      <p class="dialog-copy">生成绑定当前空间和角色的一次性激活链接，通过安全渠道发送给被邀请人。</p>
 
       <label class="field-label">用户名</label>
       <el-input v-model="form.username" maxlength="50" placeholder="请输入成员用户名" />
-      <label class="field-label">初始密码</label>
-      <el-input
-        v-model="form.password"
-        type="password"
-        show-password
-        maxlength="64"
-        placeholder="至少 8 个字符"
-      />
       <label class="field-label">权限</label>
       <el-radio-group v-model="form.role">
         <el-radio label="admin">管理员</el-radio>
@@ -110,10 +132,16 @@
           ? '管理员可以管理伙伴、人格和共享资源，但不能管理空间成员。'
           : '成员可以查看并使用空间中的虚拟伙伴、人格和对话，但不能修改共享资源。' }}
       </p>
+      <div v-if="invitePath" class="invite-result">
+        <span>一次性激活链接</span>
+        <el-input :value="invitePath" readonly>
+          <el-button slot="append" @click="copyInvite">复制</el-button>
+        </el-input>
+      </div>
 
-      <footer slot="footer" class="dialog-footer">
+      <footer slot="footer">
         <el-button :disabled="submitting" @click="inviteVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="inviteMember">创建成员</el-button>
+        <el-button type="primary" :loading="submitting" @click="inviteMember">生成邀请链接</el-button>
       </footer>
     </el-dialog>
   </div>
@@ -130,12 +158,13 @@ export default {
     return {
       loading: true,
       members: [],
+      invitations: [],
       keyword: '',
       inviteVisible: false,
       submitting: false,
+      invitePath: '',
       form: {
         username: '',
-        password: '',
         role: 'member'
       }
     }
@@ -149,7 +178,8 @@ export default {
       return this.tenant.name || '我的陪伴空间'
     },
     canManageMembers() {
-      return this.tenant.currentUserRole === 'owner'
+      return this.$store.state.tenantScope?.scopeType === 'member_scope' &&
+        this.tenant.currentUserRole === 'owner'
     },
     filteredMembers() {
       const keyword = this.keyword.trim().toLowerCase()
@@ -165,6 +195,12 @@ export default {
       this.loading = true
       this.members = await requestMembers()
       this.loading = false
+      if (this.canManageMembers) this.loadInvitations()
+    },
+    loadInvitations() {
+      Api.tenant.getInvitations(({ data }) => {
+        if (data.code === 0) this.invitations = data.data || []
+      })
     },
     roleCount(role) {
       return this.members.filter(member => member.tenantRole === role).length
@@ -184,33 +220,55 @@ export default {
         this.$message.warning('请输入成员用户名。')
         return
       }
-      if (this.form.password.length < 8) {
-        this.$message.warning('初始密码至少需要 8 个字符。')
-        return
-      }
       this.submitting = true
-      Api.tenant.createMember(
+      Api.tenant.createInvitation(
         {
           username: this.form.username.trim(),
-          password: this.form.password,
+          target: this.form.username.trim(),
+          targetType: 'username',
           role: this.form.role
         },
         ({ data }) => {
           this.submitting = false
           if (data.code === 0) {
-            this.$message.success('空间成员已创建。')
-            this.inviteVisible = false
-            this.form = { username: '', password: '', role: 'member' }
-            this.loadData()
+            this.$message.success('邀请已生成。')
+            this.invitePath = `${window.location.origin}${data.data.invitePath}`
+            this.form = { username: '', role: 'member' }
+            this.loadInvitations()
           } else {
-            this.$message.error(data.msg || '创建成员失败')
+            this.$message.error(data.msg || '创建邀请失败')
           }
         },
         (error) => {
           this.submitting = false
-          this.$message.error(error?.data?.msg || '创建成员失败')
+          this.$message.error(error?.data?.msg || '创建邀请失败')
         }
       )
+    },
+    copyInvite() {
+      if (navigator.clipboard) navigator.clipboard.writeText(this.invitePath)
+      this.$message.success('邀请链接已复制')
+    },
+    revokeInvite(invite) {
+      Api.tenant.revokeInvitation(invite.id, ({ data }) => {
+        if (data.code === 0) {
+          this.$message.success('邀请已撤销')
+          this.loadInvitations()
+        }
+      })
+    },
+    removeMember(member) {
+      this.$confirm(`将 ${member.username} 移出「${this.tenantName}」？其其他空间访问不会受影响。`, '移出成员', {
+        type: 'warning',
+        confirmButtonText: '确认移出'
+      }).then(() => {
+        Api.tenant.removeMember(member.id, ({ data }) => {
+          if (data.code === 0) {
+            this.members = this.members.filter(item => item.id !== member.id)
+            this.$message.success('成员已移出')
+          }
+        })
+      })
     },
     updateRole(member, role) {
       if (member.tenantRole === role) return
@@ -431,7 +489,7 @@ export default {
 }
 
 .member-role {
-  width: 115px;
+  width: 170px;
   text-align: right;
 }
 
@@ -453,6 +511,30 @@ export default {
 .role-static {
   color: #7b8799;
   font-size: 12px;
+}
+
+.remove-button {
+  margin-left: 6px;
+  color: #c45151;
+}
+
+.invitations-panel {
+  margin-top: 14px;
+}
+
+.invite-result {
+  margin-top: 16px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #f5f8fd;
+}
+
+.invite-result > span {
+  display: block;
+  margin-bottom: 8px;
+  color: #5c6980;
+  font-size: 12px;
+  font-weight: 650;
 }
 
 .dialog-title {

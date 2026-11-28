@@ -11,11 +11,12 @@ export default new Vuex.Store({
     token: '',
     userInfo: {}, // 添加用户信息存储
     tenant: {},
+    authContext: {},
+    tenantScope: null,
     pubConfig: { // 添加公共配置存储
       version: '',
       beianIcpNum: 'null',
       beianGaNum: 'null',
-      allowUserRegister: false,
       sm2PublicKey: ''
     }
   },
@@ -45,6 +46,23 @@ export default new Vuex.Store({
     setTenant(state, tenant) {
       state.tenant = tenant
     },
+    setAuthContext(state, context) {
+      state.authContext = context || {}
+      localStorage.setItem('authContext', JSON.stringify(state.authContext))
+    },
+    setTenantScope(state, scope) {
+      state.tenantScope = scope || null
+      if (scope) {
+        localStorage.setItem('tenantScope', JSON.stringify(scope))
+      } else {
+        localStorage.removeItem('tenantScope')
+      }
+    },
+    clearTenantContext(state) {
+      state.tenant = {}
+      state.tenantScope = null
+      localStorage.removeItem('tenantScope')
+    },
     setPubConfig(state, config) {
       state.pubConfig = config
       localStorage.setItem('pubConfig', JSON.stringify(config))
@@ -53,16 +71,24 @@ export default new Vuex.Store({
       state.token = ''
       state.userInfo = {}
       state.tenant = {}
+      state.authContext = {}
+      state.tenantScope = null
       localStorage.removeItem('token')
       localStorage.removeItem('userInfo')
+      localStorage.removeItem('tenantScope')
+      localStorage.removeItem('authContext')
     }
   },
   actions: {
     // 添加 logout action
     logout({ commit }) {
       return new Promise((resolve) => {
-        commit('clearAuth')
-        goToPage(Constant.PAGE.LOGIN, true);
+        const done = () => {
+          commit('clearAuth')
+          goToPage(Constant.PAGE.LOGIN, true)
+          resolve()
+        }
+        Api.auth.logoutScope(done, done)
       })
     },
     // 添加获取公共配置的 action

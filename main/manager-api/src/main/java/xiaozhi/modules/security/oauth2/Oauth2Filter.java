@@ -12,6 +12,8 @@ import org.springframework.web.bind.annotation.RequestMethod;
 
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import xiaozhi.common.constant.Constant;
@@ -20,6 +22,9 @@ import xiaozhi.common.utils.HttpContextUtils;
 import xiaozhi.common.utils.JsonUtils;
 import xiaozhi.common.utils.MessageUtils;
 import xiaozhi.common.utils.Result;
+import xiaozhi.common.tenant.TenantContext;
+import xiaozhi.modules.auth.vo.TenantScopeVO;
+import xiaozhi.modules.tenant.service.TenantScopeService;
 
 /**
  * oauth2过滤器
@@ -29,6 +34,21 @@ import xiaozhi.common.utils.Result;
 public class Oauth2Filter extends AuthenticatingFilter {
 
     private static final Logger logger = LoggerFactory.getLogger(Oauth2Filter.class);
+    private final TenantScopeService tenantScopeService;
+
+    public Oauth2Filter(TenantScopeService tenantScopeService) {
+        this.tenantScopeService = tenantScopeService;
+    }
+
+    @Override
+    public void doFilterInternal(ServletRequest request, ServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+        try {
+            super.doFilterInternal(request, response, chain);
+        } finally {
+            TenantContext.clear();
+        }
+    }
 
     @Override
     protected AuthenticationToken createToken(ServletRequest request, ServletResponse response) throws Exception {
@@ -94,6 +114,35 @@ public class Oauth2Filter extends AuthenticatingFilter {
         return false;
     }
 
+    @Override
+    protected boolean onLoginSuccess(AuthenticationToken token, org.apache.shiro.subject.Subject subject,
+            ServletRequest request, ServletResponse response) throws Exception {
+        HttpServletRequest httpRequest = (HttpServletRequest) request;
+        boolean required = requiresTenantScope(httpRequest.getRequestURI());
+        String scopeId = httpRequest.getHeader(TenantContext.SCOPE_HEADER);
+        if (StringUtils.isBlank(scopeId)) {
+            if (required) {
+                writeFailure((HttpServletResponse) response, ErrorCode.TENANT_SCOPE_REQUIRED);
+                return false;
+            }
+            return true;
+        }
+        try {
+            TenantScopeVO scope = tenantScopeService.resolveAndValidate(scopeId);
+            TenantContext.setScope(scope);
+            return true;
+        } catch (RuntimeException exception) {
+            logger.warn("Tenant scope rejected: scopeId={}, uri={}", scopeId,
+                    httpRequest.getRequestURI());
+            if (!required) {
+                TenantContext.clear();
+                return true;
+            }
+            writeFailure((HttpServletResponse) response, ErrorCode.TENANT_SCOPE_INVALID);
+            return false;
+        }
+    }
+
     /**
      * 获取请求的token
      */
@@ -105,5 +154,21 @@ public class Oauth2Filter extends AuthenticatingFilter {
             token = authorization.replace("Bearer ", "");
         }
         return token;
+    }
+
+    boolean requiresTenantScope(String uri) {
+        return !(uri.startsWith("/user/")
+                || uri.startsWith("/auth/")
+                || uri.startsWith("/platform/")
+                || uri.startsWith("/ota/")
+                || uri.startsWith("/doc.html")
+                || uri.startsWith("/v3/api-docs"));
+    }
+
+    private void writeFailure(HttpServletResponse response, int errorCode) throws IOException {
+        response.setContentType("application/json;charset=utf-8");
+        response.setHeader("Access-Control-Allow-Credentials", "true");
+        response.setHeader("Access-Control-Allow-Origin", HttpContextUtils.getOrigin());
+        response.getWriter().print(JsonUtils.toJsonString(new Result<Void>().error(errorCode)));
     }
 }

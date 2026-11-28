@@ -90,6 +90,10 @@ const alovaInstance = createAlova({
       }
       // 添加 Authorization 头
       method.config.headers.Authorization = `Bearer ${authInfo.token}`
+      const scope = JSON.parse(uni.getStorageSync('tenantScope') || '{}')
+      if (scope.scopeId) {
+        method.config.headers['X-Tenant-Scope'] = scope.scopeId
+      }
     }
 
     // 处理动态域名
@@ -131,6 +135,12 @@ const alovaInstance = createAlova({
         // 清除token并跳转到登录页
         uni.removeStorageSync('token')
         uni.reLaunch({ url: '/pages/login/index' })
+        throw new Error(`请求错误[${code}]：${msg}`)
+      }
+
+      if (code === 10210 || code === 10211) {
+        uni.removeStorageSync('tenantScope')
+        uni.reLaunch({ url: '/pages/space-select/index' })
         throw new Error(`请求错误[${code}]：${msg}`)
       }
 
