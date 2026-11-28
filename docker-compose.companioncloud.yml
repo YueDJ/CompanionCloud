@@ -15,6 +15,9 @@ services:
       - "18002:8002"
     environment:
       TZ: Asia/Shanghai
+      COMPANION_BOOTSTRAP_ENABLED: ${COMPANION_BOOTSTRAP_ENABLED:-false}
+      COMPANION_BOOTSTRAP_USERNAME: ${COMPANION_BOOTSTRAP_USERNAME:-}
+      COMPANION_BOOTSTRAP_PASSWORD: ${COMPANION_BOOTSTRAP_PASSWORD:-}
       SPRING_DATASOURCE_DRUID_URL: >-
         jdbc:mysql://companioncloud-db:3306/xiaozhi_esp32_server?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&nullCatalogMeansCurrent=true&connectTimeout=30000&socketTimeout=30000&autoReconnect=true&failOverReadOnly=false&maxReconnects=10
       SPRING_DATASOURCE_DRUID_USERNAME: root
