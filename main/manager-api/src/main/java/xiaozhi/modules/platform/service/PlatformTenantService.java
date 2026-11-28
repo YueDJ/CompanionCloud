@@ -4,6 +4,7 @@ import java.util.List;
 
 import xiaozhi.modules.auth.vo.TenantScopeVO;
 import xiaozhi.modules.platform.dto.CreatePlatformTenantDTO;
+import xiaozhi.modules.platform.dto.UpdateTenantQuotaDTO;
 import xiaozhi.modules.platform.vo.PlatformOverviewVO;
 import xiaozhi.modules.platform.vo.PlatformTenantCreatedVO;
 import xiaozhi.modules.platform.vo.PlatformTenantVO;
@@ -17,6 +18,8 @@ public interface PlatformTenantService {
     PlatformTenantVO detail(String tenantId);
 
     PlatformTenantCreatedVO create(CreatePlatformTenantDTO dto);
+
+    PlatformTenantVO updateQuotas(String tenantId, UpdateTenantQuotaDTO dto);
 
     TenantScopeVO enter(String tenantId);
 

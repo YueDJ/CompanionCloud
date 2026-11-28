@@ -65,6 +65,7 @@ import xiaozhi.modules.security.user.SecurityUser;
 import xiaozhi.modules.sys.enums.SuperAdminEnum;
 import xiaozhi.modules.timbre.service.TimbreService;
 import xiaozhi.modules.tenant.service.TenantAccessGuard;
+import xiaozhi.modules.tenant.service.TenantQuotaService;
 import xiaozhi.modules.voiceclone.entity.VoiceCloneEntity;
 import xiaozhi.modules.voiceclone.dao.VoiceCloneDao;
 
@@ -86,6 +87,7 @@ public class AgentServiceImpl extends BaseServiceImpl<AgentDao, AgentEntity> imp
     private final CorrectWordFileService correctWordFileService;
     private final AgentSnapshotService agentSnapshotService;
     private final TenantAccessGuard tenantAccessGuard;
+    private final TenantQuotaService tenantQuotaService;
     private final KnowledgeBaseService knowledgeBaseService;
     private final VoiceCloneDao voiceCloneDao;
 
@@ -601,6 +603,8 @@ public class AgentServiceImpl extends BaseServiceImpl<AgentDao, AgentEntity> imp
     @Transactional(rollbackFor = Exception.class)
     public String createAgent(AgentCreateDTO dto) {
         tenantAccessGuard.requireResourceManager();
+        String tenantId = tenantAccessGuard.requireMember();
+        tenantQuotaService.requireAgentCapacity(tenantId);
         // 转换为实体
         AgentEntity entity = ConvertUtils.sourceToTarget(dto, AgentEntity.class);
 
@@ -668,7 +672,6 @@ public class AgentServiceImpl extends BaseServiceImpl<AgentDao, AgentEntity> imp
         // 设置用户ID和创建者信息
         UserDetail user = SecurityUser.getUser();
         entity.setUserId(user.getId());
-        String tenantId = tenantAccessGuard.requireMember();
         entity.setTenantId(tenantId);
         requireVoiceAccessible(entity.getTtsVoiceId(), tenantId);
         entity.setCreator(user.getId());

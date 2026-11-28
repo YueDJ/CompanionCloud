@@ -67,6 +67,7 @@ import xiaozhi.modules.agent.vo.AgentInfoVO;
 import xiaozhi.modules.correctword.service.CorrectWordFileService;
 import xiaozhi.modules.model.service.ModelProviderService;
 import xiaozhi.modules.tenant.service.TenantAccessGuard;
+import xiaozhi.modules.tenant.service.TenantQuotaService;
 import xiaozhi.modules.voiceclone.dao.VoiceCloneDao;
 import xiaozhi.modules.timbre.service.TimbreService;
 
@@ -1082,7 +1083,8 @@ class AgentSnapshotServiceImplTest {
         CorrectWordFileService correctWordFileService = mock(CorrectWordFileService.class);
         AgentSnapshotService snapshotService = mock(AgentSnapshotService.class);
         AgentServiceImpl service = new AgentServiceImpl(agentDao, null, null, null, null, null, null, null,
-                null, null, contextProviderService, null, correctWordFileService, snapshotService, null, null, null);
+                null, null, contextProviderService, null, correctWordFileService, snapshotService,
+                null, null, null, null);
         ReflectionTestUtils.setField(service, "baseDao", agentDao);
 
         String agentId = "agent-id";
@@ -1116,7 +1118,8 @@ class AgentSnapshotServiceImplTest {
         CorrectWordFileService correctWordFileService = mock(CorrectWordFileService.class);
         AgentSnapshotService snapshotService = mock(AgentSnapshotService.class);
         AgentServiceImpl service = new AgentServiceImpl(agentDao, null, null, null, null, null, null, null,
-                null, null, contextProviderService, null, correctWordFileService, snapshotService, null, null, null);
+                null, null, contextProviderService, null, correctWordFileService, snapshotService,
+                null, null, null, null);
         ReflectionTestUtils.setField(service, "baseDao", agentDao);
 
         String agentId = "agent-id";
@@ -1152,10 +1155,11 @@ class AgentSnapshotServiceImplTest {
         ModelProviderService providerService = mock(ModelProviderService.class);
         AgentSnapshotService snapshotService = mock(AgentSnapshotService.class);
         TenantAccessGuard tenantAccessGuard = mock(TenantAccessGuard.class);
+        TenantQuotaService quotaService = mock(TenantQuotaService.class);
         VoiceCloneDao voiceCloneDao = mock(VoiceCloneDao.class);
         AgentServiceImpl service = new AgentServiceImpl(agentDao, null, timbreService, null, null, null,
                 pluginMappingService, null, templateService, providerService, null, null, null, snapshotService,
-                tenantAccessGuard, null, voiceCloneDao);
+                tenantAccessGuard, quotaService, null, voiceCloneDao);
         ReflectionTestUtils.setField(service, "baseDao", agentDao);
 
         AgentTemplateEntity template = new AgentTemplateEntity();
@@ -1169,6 +1173,7 @@ class AgentSnapshotServiceImplTest {
         when(timbreService.get("TTS_EdgeTTS0001"))
                 .thenReturn(mock(xiaozhi.modules.timbre.vo.TimbreDetailsVO.class));
         when(agentDao.insert(any(AgentEntity.class))).thenReturn(1);
+        when(tenantAccessGuard.requireMember()).thenReturn("tenant-a");
 
         AgentCreateDTO dto = new AgentCreateDTO();
         dto.setAgentName("test123");
@@ -1182,6 +1187,7 @@ class AgentSnapshotServiceImplTest {
                 && Integer.valueOf(0).equals(agent.getChatHistoryConf())));
         inOrder.verify(pluginMappingService).saveBatch(any(), eq(IRepository.DEFAULT_BATCH_SIZE));
         inOrder.verify(snapshotService).createSnapshot(agentId, "initial");
+        verify(quotaService).requireAgentCapacity("tenant-a");
     }
 
     @Test

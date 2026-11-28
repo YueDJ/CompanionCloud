@@ -17,6 +17,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 
 import xiaozhi.common.exception.ErrorCode;
 import xiaozhi.common.exception.RenException;
+import xiaozhi.common.utils.UsernameUtils;
 import xiaozhi.modules.platform.dao.PlatformAdminDao;
 import xiaozhi.modules.platform.entity.PlatformAdminEntity;
 import xiaozhi.modules.platform.service.PlatformAdminService;
@@ -79,8 +80,9 @@ public class PlatformAdminServiceImpl implements PlatformAdminService {
     @Transactional(rollbackFor = Exception.class)
     public PlatformAdminVO grant(String username) {
         requirePlatformAdmin();
+        String normalizedUsername = UsernameUtils.normalize(username);
         SysUserEntity user = userDao.selectOne(new LambdaQueryWrapper<SysUserEntity>()
-                .eq(SysUserEntity::getUsername, username));
+                .apply("LOWER(username) = {0}", normalizedUsername));
         if (user == null || !Integer.valueOf(1).equals(user.getStatus())) {
             throw new RenException(ErrorCode.RESOURCE_NOT_FOUND, "平台管理员目标账号不存在或已停用");
         }
@@ -171,12 +173,13 @@ public class PlatformAdminServiceImpl implements PlatformAdminService {
         if (StringUtils.isAnyBlank(username, password) || !STRONG_PASSWORD.matcher(password).matches()) {
             throw new RenException(ErrorCode.PASSWORD_WEAK_ERROR);
         }
+        String normalizedUsername = UsernameUtils.normalize(username);
         SysUserEntity user = userDao.selectOne(new LambdaQueryWrapper<SysUserEntity>()
-                .eq(SysUserEntity::getUsername, username));
+                .apply("LOWER(username) = {0}", normalizedUsername));
         Date now = new Date();
         if (user == null) {
             user = new SysUserEntity();
-            user.setUsername(username);
+            user.setUsername(normalizedUsername);
             user.setPassword(PasswordUtils.encode(password));
             user.setStatus(1);
             user.setSuperAdmin(1);

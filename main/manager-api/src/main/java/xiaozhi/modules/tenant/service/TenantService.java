@@ -23,6 +23,8 @@ public interface TenantService extends BaseService<TenantEntity> {
 
     InvitationCreatedVO invite(CreateTenantInviteDTO dto);
 
+    InvitationCreatedVO resendInvite(Long inviteId);
+
     List<TenantInviteVO> listInvites();
 
     void revokeInvite(Long inviteId);

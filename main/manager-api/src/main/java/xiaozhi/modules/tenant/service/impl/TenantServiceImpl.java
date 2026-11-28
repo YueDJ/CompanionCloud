@@ -118,8 +118,8 @@ public class TenantServiceImpl extends BaseServiceImpl<TenantDao, TenantEntity> 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void updateMemberRole(Long userId, String role) {
-        String tenantId = requireOwnerManagerScope();
-        if (userId.equals(requireOwnerAuthority(tenantId).getOwnerUserId())) {
+        String tenantId = requireManagerScope();
+        if (userId.equals(requireManagerAuthority(tenantId).getOwnerUserId())) {
             throw new RenException(ErrorCode.TENANT_OWNER_PROTECTED);
         }
         membershipService.changeRole(tenantId, userId, role, SecurityUser.getUserId());
@@ -130,8 +130,8 @@ public class TenantServiceImpl extends BaseServiceImpl<TenantDao, TenantEntity> 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void removeMember(Long userId) {
-        String tenantId = requireOwnerManagerScope();
-        TenantEntity tenant = requireOwnerAuthority(tenantId);
+        String tenantId = requireManagerScope();
+        TenantEntity tenant = requireManagerAuthority(tenantId);
         if (userId.equals(tenant.getOwnerUserId())) {
             throw new RenException(ErrorCode.TENANT_OWNER_PROTECTED);
         }
@@ -143,8 +143,8 @@ public class TenantServiceImpl extends BaseServiceImpl<TenantDao, TenantEntity> 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public InvitationCreatedVO invite(CreateTenantInviteDTO dto) {
-        String tenantId = requireOwnerManagerScope();
-        requireOwnerAuthority(tenantId);
+        String tenantId = requireManagerScope();
+        requireManagerAuthority(tenantId);
         InvitationCreatedVO created = invitationService.create(tenantId, dto, SecurityUser.getUserId());
         auditService.requireRecord("TENANT_INVITATION_CREATE", tenantId, "success",
                 Map.of("inviteId", created.getInviteId(), "role", dto.getRole()));
@@ -152,30 +152,45 @@ public class TenantServiceImpl extends BaseServiceImpl<TenantDao, TenantEntity> 
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    public InvitationCreatedVO resendInvite(Long inviteId) {
+        String tenantId = requireManagerScope();
+        requireManagerAuthority(tenantId);
+        InvitationCreatedVO created = invitationService.resend(
+                tenantId, inviteId, SecurityUser.getUserId());
+        auditService.requireRecord("TENANT_INVITATION_RESEND", tenantId, "success",
+                Map.of("inviteId", created.getInviteId()));
+        return created;
+    }
+
+    @Override
     public List<TenantInviteVO> listInvites() {
-        String tenantId = requireOwnerManagerScope();
-        requireOwnerAuthority(tenantId);
+        String tenantId = requireManagerScope();
+        requireManagerAuthority(tenantId);
         return invitationService.list(tenantId);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void revokeInvite(Long inviteId) {
-        String tenantId = requireOwnerManagerScope();
-        requireOwnerAuthority(tenantId);
+        String tenantId = requireManagerScope();
+        requireManagerAuthority(tenantId);
         invitationService.revoke(tenantId, inviteId, SecurityUser.getUserId());
         auditService.requireRecord("TENANT_INVITATION_REVOKE", tenantId, "success",
                 Map.of("inviteId", inviteId));
     }
 
-    private String requireOwnerManagerScope() {
+    private String requireManagerScope() {
         String tenantId = accessGuard.requireMember();
         accessGuard.requireMemberManager();
         return tenantId;
     }
 
-    private TenantEntity requireOwnerAuthority(String tenantId) {
+    private TenantEntity requireManagerAuthority(String tenantId) {
         TenantEntity tenant = requireActiveTenant(tenantId);
+        if (accessGuard.isPlatformScope()) {
+            return tenant;
+        }
         TenantMemberEntity owner = membershipService.findActive(tenantId, SecurityUser.getUserId());
         if (owner == null || !TenantRole.OWNER.value().equals(owner.getRole())
                 || tenant.getOwnerUserId() == null

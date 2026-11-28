@@ -58,6 +58,13 @@ public class TenantController {
         return new Result<InvitationCreatedVO>().ok(tenantService.invite(dto));
     }
 
+    @PostMapping("/members/invitations/{inviteId}/resend")
+    @Operation(summary = "重新生成空间邀请链接")
+    @RequiresPermissions("sys:role:normal")
+    public Result<InvitationCreatedVO> resendInvitation(@PathVariable Long inviteId) {
+        return new Result<InvitationCreatedVO>().ok(tenantService.resendInvite(inviteId));
+    }
+
     @GetMapping("/members/invitations")
     @Operation(summary = "获取空间邀请")
     @RequiresPermissions("sys:role:normal")

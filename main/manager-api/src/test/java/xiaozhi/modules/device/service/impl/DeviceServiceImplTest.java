@@ -3,9 +3,11 @@ package xiaozhi.modules.device.service.impl;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
@@ -28,7 +30,10 @@ import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import xiaozhi.common.redis.RedisUtils;
 import xiaozhi.common.tenant.TenantContext;
 import xiaozhi.common.user.UserDetail;
+import xiaozhi.common.exception.ErrorCode;
+import xiaozhi.common.exception.RenException;
 import xiaozhi.modules.device.dao.DeviceDao;
+import xiaozhi.modules.device.dto.DeviceManualAddDTO;
 import xiaozhi.modules.device.entity.DeviceEntity;
 import xiaozhi.modules.device.service.DeviceAddressBookService;
 import xiaozhi.modules.device.service.OtaService;
@@ -37,6 +42,9 @@ import xiaozhi.modules.agent.entity.AgentEntity;
 import xiaozhi.modules.security.user.SecurityUser;
 import xiaozhi.modules.sys.service.SysParamsService;
 import xiaozhi.modules.sys.service.SysUserUtilService;
+import xiaozhi.modules.tenant.service.TenantAccessGuard;
+import xiaozhi.modules.tenant.service.TenantQuotaService;
+import xiaozhi.testsupport.RenExceptionTestSupport;
 
 @DisplayName("设备归属校验回归测试")
 class DeviceServiceImplTest {
@@ -217,7 +225,7 @@ class DeviceServiceImplTest {
         DeviceServiceImpl service = new DeviceServiceImpl(
                 deviceDao, mock(SysUserUtilService.class), mock(SysParamsService.class),
                 mock(RedisUtils.class), mock(OtaService.class), mock(DeviceAddressBookService.class),
-                agentDao, null) {
+                agentDao, null, null) {
             {
                 this.baseDao = deviceDao;
             }
@@ -245,7 +253,7 @@ class DeviceServiceImplTest {
         DeviceServiceImpl service = new DeviceServiceImpl(
                 deviceDao, mock(SysUserUtilService.class), mock(SysParamsService.class),
                 mock(RedisUtils.class), mock(OtaService.class), mock(DeviceAddressBookService.class),
-                mock(AgentDao.class), null) {
+                mock(AgentDao.class), null, null) {
             {
                 this.baseDao = deviceDao;
             }
@@ -260,11 +268,46 @@ class DeviceServiceImplTest {
         assertEquals(TENANT_ID, query.getValue().getParamNameValuePairs().values().iterator().next());
     }
 
+    @Test
+    @DisplayName("伙伴配额已满时手动添加伙伴会被阻止")
+    void manualAddDeviceStopsWhenCompanionQuotaIsFull() {
+        RenExceptionTestSupport.installMessageSource();
+        DeviceDao deviceDao = mock(DeviceDao.class);
+        AgentDao agentDao = mock(AgentDao.class);
+        TenantAccessGuard accessGuard = mock(TenantAccessGuard.class);
+        TenantQuotaService quotaService = mock(TenantQuotaService.class);
+        AgentEntity agent = new AgentEntity();
+        agent.setId("agent-1");
+        agent.setTenantId(TENANT_ID);
+        when(accessGuard.requireMember()).thenReturn(TENANT_ID);
+        when(agentDao.selectById("agent-1")).thenReturn(agent);
+        when(deviceDao.selectOne(any())).thenReturn(null);
+        doThrow(new RenException(ErrorCode.TENANT_DEVICE_QUOTA_EXCEEDED))
+                .when(quotaService).requireDeviceCapacity(TENANT_ID);
+        DeviceServiceImpl service = new DeviceServiceImpl(
+                deviceDao, mock(SysUserUtilService.class), mock(SysParamsService.class),
+                mock(RedisUtils.class), mock(OtaService.class), mock(DeviceAddressBookService.class),
+                agentDao, accessGuard, quotaService) {
+            {
+                this.baseDao = deviceDao;
+            }
+        };
+        DeviceManualAddDTO dto = new DeviceManualAddDTO();
+        dto.setAgentId("agent-1");
+        dto.setMacAddress(MAC);
+
+        RenException error = assertThrows(RenException.class,
+                () -> service.manualAddDevice(USER_ID, dto));
+
+        assertEquals(ErrorCode.TENANT_DEVICE_QUOTA_EXCEEDED, error.getCode());
+        verify(deviceDao, never()).insert(any(DeviceEntity.class));
+    }
+
     private DeviceServiceImpl serviceWithDao(DeviceDao dao, DeviceAddressBookService addressBookService) {
         // baseDao 由父类持有，子类内部赋给 this，测试类自己碰不到它
         return new DeviceServiceImpl(
                 dao, mock(SysUserUtilService.class), mock(SysParamsService.class),
-                mock(RedisUtils.class), mock(OtaService.class), addressBookService, null, null) {
+                mock(RedisUtils.class), mock(OtaService.class), addressBookService, null, null, null) {
             {
                 this.baseDao = dao;
             }

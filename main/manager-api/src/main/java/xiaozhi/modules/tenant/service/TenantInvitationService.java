@@ -13,6 +13,8 @@ public interface TenantInvitationService {
 
     InvitationCreatedVO createOwnerInvite(String tenantId, String username, Long actorUserId);
 
+    InvitationCreatedVO resend(String tenantId, Long inviteId, Long actorUserId);
+
     InvitationInfoVO getInfo(String token);
 
     TenantInfoVO accept(String token, String bearerToken, String username, String password);
