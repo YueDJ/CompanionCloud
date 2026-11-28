@@ -1,5 +1,6 @@
 import Vue from 'vue'
 import VueRouter from 'vue-router'
+import Api from '../apis/api'
 
 Vue.use(VueRouter)
 
@@ -139,6 +140,7 @@ const routes = [
   {
     path: '/model-config',
     name: 'ModelConfig',
+    meta: { requiresPlatformAdmin: true },
     component: function () {
       return import('../views/ModelConfig.vue')
     }
@@ -262,10 +264,45 @@ VueRouter.prototype.push = function push(location) {
 // 匿名可访问的路由白名单
 const anonRouteNames = new Set(['login', 'RetrievePassword', 'welcome', 'invitationAccept'])
 
+function readSessionJson(key) {
+  try {
+    return JSON.parse(localStorage.getItem(key) || '{}')
+  } catch (e) {
+    return {}
+  }
+}
+
+function hasPlatformAdminSession() {
+  const userInfo = readSessionJson('userInfo')
+  const authContext = readSessionJson('authContext')
+  return Boolean(userInfo.platformAdmin || userInfo.superAdmin || authContext.platformAdmin)
+}
+
+function leavePlatformOnlyRoute(next, scope) {
+  next({
+    name: scope ? 'home' : 'spaceSelect',
+    replace: true
+  })
+}
+
+function verifyPlatformAdmin(next, scope) {
+  const deny = () => leavePlatformOnlyRoute(next, scope)
+  Api.auth.getContext(({ data }) => {
+    if (data.code !== 0 || !data.data || !data.data.platformAdmin) {
+      deny()
+      return
+    }
+    localStorage.setItem('authContext', JSON.stringify(data.data))
+    next()
+  }, deny)
+}
+
 // 路由守卫
 router.beforeEach((to, from, next) => {
   const token = localStorage.getItem('token');
   const isAnonRoute = anonRouteNames.has(to.name);
+  const scope = localStorage.getItem('tenantScope')
+  const requiresPlatformAdmin = Boolean(to.meta && to.meta.requiresPlatformAdmin)
 
   if (to.name === 'invitationAccept') {
     next()
@@ -285,14 +322,14 @@ router.beforeEach((to, from, next) => {
     return
   }
 
-  const scope = localStorage.getItem('tenantScope')
+  if (requiresPlatformAdmin) {
+    verifyPlatformAdmin(next, scope)
+    return
+  }
+
   const exemptScopeRoutes = new Set(['platform', 'spaceSelect', 'noSpace', 'invitationAccept'])
-  if (!isAnonRoute && !scope && !exemptScopeRoutes.has(to.name)) {
-    let platformAdmin = false
-    try {
-      platformAdmin = Boolean(JSON.parse(localStorage.getItem('userInfo') || '{}').platformAdmin)
-    } catch (e) { /* ignore malformed cache */ }
-    next({ name: platformAdmin ? 'platform' : 'spaceSelect', replace: true })
+  if (!isAnonRoute && !scope && !exemptScopeRoutes.has(to.name) && !requiresPlatformAdmin) {
+    next({ name: hasPlatformAdminSession() ? 'platform' : 'spaceSelect', replace: true })
     return
   }
 

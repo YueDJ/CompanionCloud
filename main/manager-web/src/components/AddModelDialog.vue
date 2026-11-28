@@ -44,6 +44,29 @@
           </el-form-item>
         </div>
 
+        <div v-if="supportsSpaceAvailability" class="space-publication">
+          <div class="publication-copy">
+            <span class="publication-icon"><i class="el-icon-s-promotion"></i></span>
+            <div>
+              <div class="publication-title">
+                {{ $t('modelConfigDialog.spacePublication') }}
+                <el-switch v-model="formData.spaceAvailable" class="custom-switch"></el-switch>
+              </div>
+              <p>{{ $t('modelConfigDialog.spaceAvailableHint') }}</p>
+            </div>
+          </div>
+          <el-input
+            v-if="formData.spaceAvailable"
+            v-model="formData.spaceDisplayName"
+            maxlength="100"
+            show-word-limit
+            :placeholder="$t('modelConfigDialog.enterSpaceDisplayName')"
+            class="publication-name custom-input-bg"
+          >
+            <template slot="prepend">{{ $t('modelConfigDialog.spaceDisplayName') }}</template>
+          </el-input>
+        </div>
+
         <div class="form-row">
           <el-form-item :label="$t('modelConfigDialog.supplier')" prop="supplier" style="flex: 1;">
             <el-select v-model="formData.supplier" :placeholder="$t('modelConfigDialog.selectSupplier')"
@@ -124,6 +147,8 @@ export default {
         remark: '',
         isEnabled: true,
         isDefault: true,
+        spaceAvailable: false,
+        spaceDisplayName: '',
         configJson: {}
       }
     }
@@ -154,6 +179,9 @@ export default {
         result.push(this.dynamicCallInfoFields.slice(i, i + chunkSize));
       }
       return result;
+    },
+    supportsSpaceAvailability() {
+      return ['llm', 'vllm', 'tts', 'memory'].includes(String(this.modelType || '').toLowerCase())
     }
   },
   methods: {
@@ -240,6 +268,8 @@ export default {
         remark: this.formData.remark || '',
         isEnabled: this.formData.isEnabled ? 1 : 0,
         isDefault: this.formData.isDefault ? 1 : 0,
+        spaceAvailable: this.supportsSpaceAvailability && this.formData.spaceAvailable ? 1 : 0,
+        spaceDisplayName: this.supportsSpaceAvailability ? this.formData.spaceDisplayName : '',
         provideCode: this.formData.supplier,
         configJson: {
           ...this.formData.configJson,
@@ -269,6 +299,8 @@ export default {
         remark: '',
         isEnabled: true,
         isDefault: true,
+        spaceAvailable: false,
+        spaceDisplayName: '',
         configJson: {}
       };
       // 重置加载状态
@@ -359,6 +391,52 @@ export default {
     height: 1px;
     background: #e9e9e9;
     margin-bottom: 16px;
+  }
+
+  .space-publication {
+    margin: 2px 0 16px;
+    padding: 14px 16px;
+    border: 1px solid #dfe7f4;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #f7faff, #f1f8f6);
+  }
+
+  .publication-copy {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+  }
+
+  .publication-icon {
+    width: 34px;
+    height: 34px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    color: #2e6eea;
+    border-radius: 10px;
+    background: #e8f0ff;
+    font-size: 17px;
+  }
+
+  .publication-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #263b5f;
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .publication-copy p {
+    margin: 4px 0 0;
+    color: #7a879b;
+    font-size: 12px;
+    line-height: 1.6;
+  }
+
+  .publication-name {
+    margin-top: 12px;
   }
 
   .form-row {

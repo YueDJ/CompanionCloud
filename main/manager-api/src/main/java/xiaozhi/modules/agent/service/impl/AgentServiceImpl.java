@@ -51,6 +51,7 @@ import xiaozhi.modules.agent.service.AgentSnapshotService;
 import xiaozhi.modules.agent.service.AgentTagService;
 import xiaozhi.modules.agent.service.AgentTemplateService;
 import xiaozhi.modules.agent.vo.AgentInfoVO;
+import xiaozhi.modules.auth.vo.TenantScopeVO;
 import xiaozhi.modules.correctword.service.CorrectWordFileService;
 import xiaozhi.modules.device.entity.DeviceEntity;
 import xiaozhi.modules.device.service.DeviceService;
@@ -379,6 +380,7 @@ public class AgentServiceImpl extends BaseServiceImpl<AgentDao, AgentEntity> imp
         // 锁定后查询现有实体和关联配置
         AgentEntity existingEntity = this.getAgentById(agentId);
         String tenantId = existingEntity.getTenantId();
+        validateSpaceModelChanges(existingEntity, dto);
         if (dto.getTtsVoiceId() != null) {
             requireVoiceAccessible(dto.getTtsVoiceId(), tenantId);
         }
@@ -580,7 +582,7 @@ public class AgentServiceImpl extends BaseServiceImpl<AgentDao, AgentEntity> imp
 
     /**
      * 验证大语言模型和意图识别的参数是否符合匹配
-     * 
+     *
      * @param llmModelId    大语言模型id
      * @param intentModelId 意图识别id
      * @return T 匹配 : F 不匹配
@@ -668,6 +670,7 @@ public class AgentServiceImpl extends BaseServiceImpl<AgentDao, AgentEntity> imp
                 entity.setSlmModelId(defaultSlmModelId);
             }
         }
+        requireSpaceModelDefaults(entity);
 
         // 设置用户ID和创建者信息
         UserDetail user = SecurityUser.getUser();
@@ -730,6 +733,48 @@ public class AgentServiceImpl extends BaseServiceImpl<AgentDao, AgentEntity> imp
             return llmConfigs.get(0).getId();
         } catch (Exception e) {
             return null;
+        }
+    }
+
+    private void requireSpaceModelDefaults(AgentEntity entity) {
+        if (!TenantScopeVO.MEMBER_SCOPE.equals(TenantContext.getScopeType())) {
+            return;
+        }
+        requireSpaceModel("LLM", entity.getLlmModelId());
+        requireSpaceModel("VLLM", entity.getVllmModelId());
+        requireSpaceModel("TTS", entity.getTtsModelId());
+        requireSpaceModel("Memory", entity.getMemModelId());
+    }
+
+    void validateSpaceModelChanges(AgentEntity existing, AgentUpdateDTO dto) {
+        if (!TenantScopeVO.MEMBER_SCOPE.equals(TenantContext.getScopeType())) {
+            return;
+        }
+        requireSpaceModelChange("ASR", existing.getAsrModelId(), dto.getAsrModelId());
+        requireSpaceModelChange("VAD", existing.getVadModelId(), dto.getVadModelId());
+        requireSpaceModelChange("LLM", existing.getLlmModelId(), dto.getLlmModelId());
+        requireSpaceModelChange("LLM", existing.getSlmModelId(), dto.getSlmModelId());
+        requireSpaceModelChange("VLLM", existing.getVllmModelId(), dto.getVllmModelId());
+        requireSpaceModelChange("TTS", existing.getTtsModelId(), dto.getTtsModelId());
+        requireSpaceModelChange("Memory", existing.getMemModelId(), dto.getMemModelId());
+        requireSpaceModelChange("Intent", existing.getIntentModelId(), dto.getIntentModelId());
+    }
+
+    private void requireSpaceModelChange(String modelType, String currentModelId, String requestedModelId) {
+        if (requestedModelId == null || requestedModelId.equals(currentModelId)) {
+            return;
+        }
+        if (!modelConfigService.isSpaceModelSelectable(requestedModelId, modelType)) {
+            throw new RenException(ErrorCode.MODEL_NOT_SPACE_SELECTABLE);
+        }
+    }
+
+    private void requireSpaceModel(String modelType, String modelId) {
+        if (StringUtils.isBlank(modelId)) {
+            return;
+        }
+        if (!modelConfigService.isSpaceModelSelectable(modelId, modelType)) {
+            throw new RenException(ErrorCode.MODEL_NOT_SPACE_SELECTABLE);
         }
     }
 

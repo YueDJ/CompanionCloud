@@ -1,8 +1,11 @@
 package xiaozhi.modules.model.service.impl;
 
 import java.io.Serializable;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -26,6 +29,7 @@ import xiaozhi.common.page.PageData;
 import xiaozhi.common.redis.RedisKeys;
 import xiaozhi.common.redis.RedisUtils;
 import xiaozhi.common.service.impl.BaseServiceImpl;
+import xiaozhi.common.tenant.TenantContext;
 import xiaozhi.common.utils.ConvertUtils;
 import xiaozhi.common.utils.SensitiveDataUtils;
 import xiaozhi.modules.agent.dao.AgentDao;
@@ -33,6 +37,8 @@ import xiaozhi.modules.agent.entity.AgentEntity;
 import xiaozhi.modules.model.dao.ModelConfigDao;
 import xiaozhi.modules.model.dto.LlmModelBasicInfoDTO;
 import xiaozhi.modules.model.dto.ModelBasicInfoDTO;
+import xiaozhi.modules.model.dto.ModelCapabilityDTO;
+import xiaozhi.modules.model.dto.ModelCatalogOptionDTO;
 import xiaozhi.modules.model.dto.ModelConfigBodyDTO;
 import xiaozhi.modules.model.dto.ModelConfigDTO;
 import xiaozhi.modules.model.dto.ModelProviderDTO;
@@ -52,16 +58,76 @@ public class ModelConfigServiceImpl extends BaseServiceImpl<ModelConfigDao, Mode
     private final RedisUtils redisUtils;
     private final AgentDao agentDao;
 
+    private static final List<SpaceCapabilitySpec> SPACE_CAPABILITY_SPECS = List.of(
+            new SpaceCapabilitySpec("conversation", "LLM", true),
+            new SpaceCapabilitySpec("vision", "VLLM", false),
+            new SpaceCapabilitySpec("voice", "TTS", true),
+            new SpaceCapabilitySpec("memory", "Memory", false));
+
     @Override
     public List<ModelBasicInfoDTO> getModelCodeList(String modelType, String modelName) {
         List<ModelConfigEntity> entities = modelConfigDao.selectList(
                 new QueryWrapper<ModelConfigEntity>()
                         .eq("model_type", modelType)
                         .eq("is_enabled", 1)
+                        .eq("space_available", 1)
                         .like(StringUtils.isNotBlank(modelName), "model_name", modelName)
-                        .select("id", "model_name")
+                        .select("id", "model_name", "space_display_name")
                         .orderByAsc("sort"));
-        return ConvertUtils.sourceToTarget(entities, ModelBasicInfoDTO.class);
+        return entities.stream().map(item -> {
+            ModelBasicInfoDTO dto = new ModelBasicInfoDTO();
+            dto.setId(item.getId());
+            dto.setModelName(StringUtils.defaultIfBlank(item.getSpaceDisplayName(), item.getModelName()));
+            return dto;
+        }).toList();
+    }
+
+    @Override
+    public List<ModelCapabilityDTO> getSpaceCatalog() {
+        TenantContext.requireTenantId();
+        List<String> modelTypes = SPACE_CAPABILITY_SPECS.stream()
+                .map(SpaceCapabilitySpec::modelType)
+                .toList();
+        List<ModelConfigEntity> entities = modelConfigDao.selectList(
+                new QueryWrapper<ModelConfigEntity>()
+                        .in("model_type", modelTypes)
+                        .eq("is_enabled", 1)
+                        .eq("space_available", 1)
+                        .select("id", "model_type", "model_name", "space_display_name", "is_default", "sort")
+                        .orderByAsc("sort", "model_name"));
+
+        Map<String, List<ModelCatalogOptionDTO>> optionsByType = new LinkedHashMap<>();
+        for (ModelConfigEntity entity : entities) {
+            ModelCatalogOptionDTO option = new ModelCatalogOptionDTO();
+            option.setId(entity.getId());
+            option.setLabel(StringUtils.defaultIfBlank(entity.getSpaceDisplayName(), entity.getModelName()));
+            option.setIsDefault(entity.getIsDefault());
+            optionsByType.computeIfAbsent(entity.getModelType(), ignored -> new ArrayList<>()).add(option);
+        }
+
+        List<ModelCapabilityDTO> catalog = new ArrayList<>();
+        for (SpaceCapabilitySpec spec : SPACE_CAPABILITY_SPECS) {
+            ModelCapabilityDTO capability = new ModelCapabilityDTO();
+            capability.setCapability(spec.capability());
+            capability.setModelType(spec.modelType());
+            capability.setRequired(spec.required());
+            capability.setModels(optionsByType.getOrDefault(spec.modelType(), List.of()));
+            catalog.add(capability);
+        }
+        return catalog;
+    }
+
+    @Override
+    public boolean isSpaceModelSelectable(String modelId, String modelType) {
+        if (StringUtils.isBlank(modelId) || StringUtils.isBlank(modelType)) {
+            return false;
+        }
+        ModelConfigEntity entity = modelConfigDao.selectById(modelId);
+        return entity != null
+                && Integer.valueOf(1).equals(entity.getIsEnabled())
+                && Integer.valueOf(1).equals(entity.getSpaceAvailable())
+                && modelType.trim().equalsIgnoreCase(entity.getModelType())
+                && isSpaceSelectableType(entity.getModelType());
     }
 
     @Override
@@ -70,15 +136,14 @@ public class ModelConfigServiceImpl extends BaseServiceImpl<ModelConfigDao, Mode
                 new QueryWrapper<ModelConfigEntity>()
                         .eq("model_type", "llm")
                         .eq("is_enabled", 1)
+                        .eq("space_available", 1)
                         .like(StringUtils.isNotBlank(modelName), "model_name", modelName)
-                        .select("id", "model_name", "config_json"));
+                        .select("id", "model_name", "space_display_name"));
 
         return entities.stream().map(item -> {
             LlmModelBasicInfoDTO dto = new LlmModelBasicInfoDTO();
             dto.setId(item.getId());
-            dto.setModelName(item.getModelName());
-            String type = item.getConfigJson().getOrDefault("type", "").toString();
-            dto.setType(type);
+            dto.setModelName(StringUtils.defaultIfBlank(item.getSpaceDisplayName(), item.getModelName()));
             return dto;
         }).toList();
     }
@@ -115,6 +180,13 @@ public class ModelConfigServiceImpl extends BaseServiceImpl<ModelConfigDao, Mode
 
         // 3. 获取原始配置（不经过敏感数据处理）
         ModelConfigEntity originalEntity = getOriginalConfigFromDb(id);
+        int effectiveSpaceAvailable = modelConfigBodyDTO.getSpaceAvailable() == null
+                ? normalizeSpaceAvailability(originalEntity.getSpaceAvailable())
+                : normalizeSpaceAvailability(modelConfigBodyDTO.getSpaceAvailable());
+        String effectiveDisplayName = modelConfigBodyDTO.getSpaceDisplayName() == null
+                ? originalEntity.getSpaceDisplayName()
+                : StringUtils.trimToNull(modelConfigBodyDTO.getSpaceDisplayName());
+        validateSpaceExposure(registeredModelType, effectiveSpaceAvailable, effectiveDisplayName);
 
         // 4. 验证LLM配置
         validateLlmConfiguration(modelConfigBodyDTO);
@@ -137,12 +209,30 @@ public class ModelConfigServiceImpl extends BaseServiceImpl<ModelConfigDao, Mode
         validateAddParameters(modelType, provideCode, modelConfigBodyDTO);
 
         String registeredModelType = resolveModelType(modelType, provideCode);
+        validateSpaceExposure(
+                registeredModelType,
+                modelConfigBodyDTO.getSpaceAvailable(),
+                modelConfigBodyDTO.getSpaceDisplayName());
 
         ModelConfigEntity modelConfigEntity = prepareAddEntity(modelConfigBodyDTO, registeredModelType);
 
         modelConfigDao.insert(modelConfigEntity);
 
         return buildResponseDTO(modelConfigEntity);
+    }
+
+    @Override
+    public void updateSpaceAvailability(String id, Integer spaceAvailable) {
+        if (StringUtils.isBlank(id)) {
+            throw new RenException(ErrorCode.IDENTIFIER_NOT_NULL);
+        }
+        ModelConfigEntity entity = getOriginalConfigFromDb(id);
+        validateSpaceExposure(entity.getModelType(), normalizeSpaceAvailability(spaceAvailable),
+                entity.getSpaceDisplayName());
+        entity.setSpaceAvailable(normalizeSpaceAvailability(spaceAvailable));
+        entity.setConfigJson(null);
+        modelConfigDao.updateById(entity);
+        clearModelCache(id);
     }
 
     @Override
@@ -349,6 +439,12 @@ public class ModelConfigServiceImpl extends BaseServiceImpl<ModelConfigDao, Mode
         modelConfigEntity.setModelName(modelConfigBodyDTO.getModelName());
         modelConfigEntity.setSort(modelConfigBodyDTO.getSort());
         modelConfigEntity.setIsEnabled(modelConfigBodyDTO.getIsEnabled());
+        if (modelConfigBodyDTO.getSpaceAvailable() != null) {
+            modelConfigEntity.setSpaceAvailable(normalizeSpaceAvailability(modelConfigBodyDTO.getSpaceAvailable()));
+        }
+        if (modelConfigBodyDTO.getSpaceDisplayName() != null) {
+            modelConfigEntity.setSpaceDisplayName(StringUtils.trimToNull(modelConfigBodyDTO.getSpaceDisplayName()));
+        }
         modelConfigEntity.setRemark(modelConfigBodyDTO.getRemark());
         // 3. 处理配置JSON，仅更新非敏感字段和明确修改的敏感字段
         if (modelConfigBodyDTO.getConfigJson() != null && originalEntity.getConfigJson() != null) {
@@ -451,7 +547,39 @@ public class ModelConfigServiceImpl extends BaseServiceImpl<ModelConfigDao, Mode
         ModelConfigEntity modelConfigEntity = ConvertUtils.sourceToTarget(modelConfigBodyDTO, ModelConfigEntity.class);
         modelConfigEntity.setModelType(modelType);
         modelConfigEntity.setIsDefault(0);
+        modelConfigEntity.setSpaceAvailable(normalizeSpaceAvailability(modelConfigBodyDTO.getSpaceAvailable()));
+        modelConfigEntity.setSpaceDisplayName(StringUtils.trimToNull(modelConfigBodyDTO.getSpaceDisplayName()));
         return modelConfigEntity;
+    }
+
+    private void validateSpaceExposure(String modelType, Integer spaceAvailable, String spaceDisplayName) {
+        if (normalizeSpaceAvailability(spaceAvailable) == 0) {
+            return;
+        }
+        if (!isSpaceSelectableType(modelType)) {
+            throw new RenException(ErrorCode.MODEL_NOT_SPACE_SELECTABLE);
+        }
+        if (StringUtils.isBlank(spaceDisplayName)) {
+            throw new RenException(ErrorCode.MODEL_SPACE_DISPLAY_NAME_REQUIRED);
+        }
+    }
+
+    private boolean isSpaceSelectableType(String modelType) {
+        if (StringUtils.isBlank(modelType)) {
+            return false;
+        }
+        String normalized = modelType.trim().toUpperCase(Locale.ROOT);
+        return "LLM".equals(normalized)
+                || "VLLM".equals(normalized)
+                || "TTS".equals(normalized)
+                || "MEMORY".equals(normalized);
+    }
+
+    private int normalizeSpaceAvailability(Integer value) {
+        return Integer.valueOf(1).equals(value) ? 1 : 0;
+    }
+
+    private record SpaceCapabilitySpec(String capability, String modelType, boolean required) {
     }
 
     /**

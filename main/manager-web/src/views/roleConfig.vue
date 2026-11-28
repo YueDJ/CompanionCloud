@@ -188,178 +188,93 @@
                       />
                     </el-form-item>
                   </div>
-                  <div class="form-column">
-                    <div class="model-row">
-                      <el-form-item 
-                        v-if="featureStatus.vad" 
-                        class="model-item"
-                      >
-                        <template #label>
-                          <el-tooltip :content="$t('roleConfig.tooltip.vad')" placement="top" effect="light" popper-class="custom-tooltip">
-                            <span>{{ $t('roleConfig.vad') }}</span>
-                          </el-tooltip>
-                        </template>
-                        <div class="model-select-wrapper">
-                          <el-select
-                            v-model="form.model.vadModelId"
-                            filterable
-                            :placeholder="$t('roleConfig.pleaseSelect')"
-                            class="form-select"
-                            @change="handleModelChange('VAD', $event)"
-                          >
-                            <el-option
-                              v-for="(item, optionIndex) in modelOptions['VAD']"
-                              :key="`option-vad-${optionIndex}`"
-                              :label="item.label"
-                              :value="item.value"
-                            />
-                          </el-select>
+                  <div class="form-column model-capability-column">
+                    <section class="capability-panel" v-loading="spaceCapabilityLoading">
+                      <div class="capability-panel-head">
+                        <div>
+                          <span class="capability-eyebrow">{{ $t("roleConfig.capabilityEyebrow") }}</span>
+                          <h3>{{ $t("roleConfig.capabilityTitle") }}</h3>
+                          <p>{{ $t("roleConfig.capabilityHint") }}</p>
                         </div>
-                      </el-form-item>
-                      <el-form-item 
-                        v-if="featureStatus.asr" 
-                        class="model-item"
-                      >
-                        <template #label>
-                          <el-tooltip :content="$t('roleConfig.tooltip.asr')" placement="top" effect="light" popper-class="custom-tooltip">
-                            <span>{{ $t('roleConfig.asr') }}</span>
-                          </el-tooltip>
-                        </template>
-                        <div class="model-select-wrapper">
-                          <el-select
-                            v-model="form.model.asrModelId"
-                            filterable
-                            :placeholder="$t('roleConfig.pleaseSelect')"
-                            class="form-select"
-                            @change="handleModelChange('ASR', $event)"
-                          >
-                            <el-option
-                              v-for="(item, optionIndex) in modelOptions['ASR']"
-                              :key="`option-asr-${optionIndex}`"
-                              :label="item.label"
-                              :value="item.value"
-                            />
-                          </el-select>
-                        </div>
-                      </el-form-item>
-                    </div>
-                    <div class="model-row">
-                      <el-form-item class="model-item">
-                        <template #label>
-                          <el-tooltip :content="$t('roleConfig.tooltip.llm')" placement="top" effect="light" popper-class="custom-tooltip">
-                            <span>{{ $t('roleConfig.llm') }}</span>
-                          </el-tooltip>
-                        </template>
-                        <div class="model-select-wrapper">
-                          <el-select
-                            v-model="form.model.llmModelId"
-                            filterable
-                            :placeholder="$t('roleConfig.pleaseSelect')"
-                            class="form-select"
-                            @change="handleModelChange('LLM', $event)"
-                          >
-                            <el-option
-                              v-for="(item, optionIndex) in modelOptions['LLM']"
-                              :key="`option-asr-${optionIndex}`"
-                              :label="item.label"
-                              :value="item.value"
-                            />
-                          </el-select>
-                        </div>
-                      </el-form-item>
-                      <el-form-item class="model-item">
-                        <template #label>
-                          <el-tooltip :content="$t('roleConfig.tooltip.slm')" placement="top" effect="light" popper-class="custom-tooltip">
-                            <span>{{ $t('roleConfig.slm') }}</span>
-                          </el-tooltip>
-                        </template>
-                        <div class="model-select-wrapper">
-                          <el-select
-                            v-model="form.model.slmModelId"
-                            filterable
-                            :placeholder="$t('roleConfig.pleaseSelect')"
-                            class="form-select"
-                          >
-                            <el-option
-                              v-for="(item, optionIndex) in modelOptions['LLM']"
-                              :key="`option-asr-${optionIndex}`"
-                              :label="item.label"
-                              :value="item.value"
-                            />
-                          </el-select>
-                        </div>
-                      </el-form-item>
-                    </div>
-                    <el-form-item
-                      v-for="(model, index) in models.slice(4)"
-                      :key="`model-${index}`"
-                      class="model-item"
-                    >
-                      <template #label>
-                        <el-tooltip :content="$t('roleConfig.tooltip.' + model.type.toLowerCase())" placement="top" effect="light" popper-class="custom-tooltip">
-                          <span>{{ $t('roleConfig.' + model.type.toLowerCase()) }}</span>
-                        </el-tooltip>
-                      </template>
-                      <div class="model-select-wrapper">
-                        <el-select
-                          v-model="form.model[model.key]"
-                          filterable
-                          :disabled="model.type === 'TTS' && voiceOptionsLoading"
-                          :placeholder="$t('roleConfig.pleaseSelect')"
-                          class="form-select"
-                          @change="handleModelChange(model.type, $event)"
-                        >
-                          <el-option
-                            v-for="(item, optionIndex) in modelOptions[model.type]"
-                            v-if="!item.isHidden"
-                            :key="`option-${index}-${optionIndex}`"
-                            :label="item.label"
-                            :value="item.value"
-                          />
-                        </el-select>
-                        <div v-if="showFunctionIcons(model.type)" class="function-icons">
-                          <el-tooltip
-                            v-for="func in currentFunctions"
-                            :key="func.name"
-                            effect="light"
-                            placement="top"
-                          >
-                            <div slot="content">
-                              <div><strong>{{ $t("roleConfig.functionName") }}:</strong> {{ func.name }}</div>
-                            </div>
-                            <div class="icon-dot">
-                              {{ getFunctionDisplayChar(func.name) }}
-                            </div>
-                          </el-tooltip>
-                          <el-button
-                            class="edit-function-btn"
-                            @click="openFunctionDialog"
-                            :class="{ 'active-btn': showFunctionDialog }"
-                          >
-                            {{ $t("roleConfig.editFunctions") }}
-                          </el-button>
-                        </div>
-                        <div
-                          v-if="
-                            model.type === 'Memory' &&
-                            form.model.memModelId !== 'Memory_nomem'
-                          "
-                          class="chat-history-options"
-                        >
-                          <el-radio-group
-                            v-model="form.chatHistoryConf"
-                            @change="updateChatHistoryConf"
-                          >
-                            <el-radio-button :label="1">{{
-                              $t("roleConfig.reportText")
-                            }}</el-radio-button>
-                            <el-radio-button :label="2">{{
-                              $t("roleConfig.reportTextVoice")
-                            }}</el-radio-button>
-                          </el-radio-group>
-                        </div>
+                        <button type="button" class="tools-button" @click="openFunctionDialog">
+                          <i class="el-icon-connection"></i>
+                          {{ $t("roleConfig.editFunctions") }}
+                          <span>{{ currentFunctions.length }}</span>
+                        </button>
                       </div>
-                    </el-form-item>
+
+                      <div class="capability-grid">
+                        <article
+                          v-for="capability in spaceCapabilities"
+                          :key="capability.capability"
+                          :class="[
+                            'capability-card',
+                            `tone-${capability.capability}`,
+                            { unavailable: !capability.models.length }
+                          ]"
+                        >
+                          <div class="capability-card-head">
+                            <span class="capability-icon">
+                              <i :class="capabilityIcon(capability.capability)"></i>
+                            </span>
+                            <div>
+                              <h4>{{ $t(`roleConfig.capability.${capability.capability}`) }}</h4>
+                              <span class="capability-state">
+                                {{
+                                  capability.required
+                                    ? $t("roleConfig.capabilityRecommended")
+                                    : $t("roleConfig.capabilityOptional")
+                                }}
+                              </span>
+                            </div>
+                          </div>
+
+                          <el-select
+                            v-model="form.model[capabilityField(capability.capability)]"
+                            filterable
+                            :disabled="capabilityDisabled(capability)"
+                            :placeholder="
+                              capability.models.length
+                                ? $t('roleConfig.pleaseSelect')
+                                : $t('roleConfig.capabilityUnavailable')
+                            "
+                            class="capability-select"
+                            @change="handleCapabilityChange(capability, $event)"
+                          >
+                            <el-option
+                              v-for="option in capability.models"
+                              :key="option.id"
+                              :label="option.label"
+                              :value="option.id"
+                            />
+                          </el-select>
+                          <p class="capability-description">
+                            {{ $t(`roleConfig.capabilityHint.${capability.capability}`) }}
+                          </p>
+
+                          <div
+                            v-if="
+                              capability.capability === 'memory' &&
+                              form.model.memModelId !== 'Memory_nomem'
+                            "
+                            class="chat-history-options capability-memory-options"
+                          >
+                            <el-radio-group
+                              v-model="form.chatHistoryConf"
+                              @change="updateChatHistoryConf"
+                            >
+                              <el-radio-button :label="1">{{ $t("roleConfig.reportText") }}</el-radio-button>
+                              <el-radio-button :label="2">{{ $t("roleConfig.reportTextVoice") }}</el-radio-button>
+                            </el-radio-group>
+                          </div>
+                        </article>
+                      </div>
+
+                      <div v-if="!spaceCapabilityLoading && !spaceCapabilities.length" class="capability-empty">
+                        <i class="el-icon-s-open"></i>
+                        <span>{{ $t("roleConfig.capabilityEmpty") }}</span>
+                      </div>
+                    </section>
                     <div class="model-row">
                       <!-- 语言筛选器 -->
                       <el-form-item class="model-item language-select-item">
@@ -536,18 +451,9 @@ export default {
           intentModelId: "",
         },
       },
-      models: [
-        { label: this.$t("roleConfig.vad"), key: "vadModelId", type: "VAD" },
-        { label: this.$t("roleConfig.asr"), key: "asrModelId", type: "ASR" },
-        { label: this.$t("roleConfig.llm"), key: "llmModelId", type: "LLM" },
-        { label: this.$t("roleConfig.slm"), key: "slmModelId", type: "SLM" },
-        { label: this.$t("roleConfig.vllm"), key: "vllmModelId", type: "VLLM" },
-        { label: this.$t("roleConfig.intent"), key: "intentModelId", type: "Intent" },
-        { label: this.$t("roleConfig.memory"), key: "memModelId", type: "Memory" },
-        { label: this.$t("roleConfig.tts"), key: "ttsModelId", type: "TTS" },
-      ],
-      llmModeTypeMap: new Map(),
       modelOptions: {},
+      spaceCapabilities: [],
+      spaceCapabilityLoading: false,
       templates: [],
       loadingTemplate: false,
       voiceOptions: [],
@@ -583,8 +489,6 @@ export default {
       pluginMetadataLoading: null,
       // 功能状态
       featureStatus: {
-        vad: false, // 语言检测活动功能状态
-        asr: false, // 语音识别功能状态
       },
       dynamicTags: [],
       originalTagNames: [],
@@ -603,6 +507,29 @@ export default {
     }
   },
   methods: {
+    capabilityField(capability) {
+      return {
+        conversation: "llmModelId",
+        vision: "vllmModelId",
+        voice: "ttsModelId",
+        memory: "memModelId"
+      }[capability] || "";
+    },
+    capabilityIcon(capability) {
+      return {
+        conversation: "el-icon-chat-dot-round",
+        vision: "el-icon-view",
+        voice: "el-icon-microphone",
+        memory: "el-icon-collection-tag"
+      }[capability] || "el-icon-magic-stick";
+    },
+    capabilityDisabled(capability) {
+      if (!capability.models.length) return true;
+      return capability.capability === "voice" && this.voiceOptionsLoading;
+    },
+    handleCapabilityChange(capability, value) {
+      this.handleModelChange(capability.modelType, value);
+    },
     goToHome() {
       this.$router.push("/home");
     },
@@ -874,14 +801,11 @@ export default {
         summaryMemory: templateData.summaryMemory || this.form.summaryMemory,
         langCode: templateData.langCode || this.form.langCode,
         model: {
+          ...this.form.model,
           ttsModelId: templateData.ttsModelId || this.form.model.ttsModelId,
-          vadModelId: templateData.vadModelId || this.form.model.vadModelId,
-          asrModelId: templateData.asrModelId || this.form.model.asrModelId,
           llmModelId: templateData.llmModelId || this.form.model.llmModelId,
-          slmModelId: templateData.llmModelId || this.form.model.slmModelId,
           vllmModelId: templateData.vllmModelId || this.form.model.vllmModelId,
           memModelId: templateData.memModelId || this.form.model.memModelId,
-          intentModelId: templateData.intentModelId || this.form.model.intentModelId,
         },
       };
       if (templateData.ttsLanguage) {
@@ -1023,7 +947,6 @@ export default {
             metadataPromise.then((metadataReady) => {
               if (requestSeq === this.agentConfigFetchSeq && metadataReady) {
                 this.enrichCurrentFunctionsWithMetadata();
-                this.updateIntentOptionsVisibility();
               }
               resolve(true);
             }).catch(handleFailure);
@@ -1034,46 +957,30 @@ export default {
       });
     },
     fetchModelOptions() {
-      this.models.forEach((model) => {
-        if (model.type != "LLM") {
-          Api.model.getModelNames(model.type, "", ({ data }) => {
-            if (data.code === 0) {
-              this.$set(
-                this.modelOptions,
-                model.type,
-                data.data.map((item) => ({
-                  value: item.id,
-                  label: item.modelName,
-                  isHidden: false,
-                }))
-              );
-
-              // 如果是意图识别选项，需要根据当前LLM类型更新可见性
-              if (model.type === "Intent") {
-                this.updateIntentOptionsVisibility();
-              }
-            } else {
-              this.$message.error(data.msg || i18n.t("roleConfig.fetchModelsFailed"));
-            }
-          });
-        } else {
-          Api.model.getLlmModelCodeList("", ({ data }) => {
-            if (data.code === 0) {
-              let LLMdata = [];
-              data.data.forEach((item) => {
-                LLMdata.push({
-                  value: item.id,
-                  label: item.modelName,
-                  isHidden: false,
-                });
-                this.llmModeTypeMap.set(item.id, item.type);
-              });
-              this.$set(this.modelOptions, model.type, LLMdata);
-            } else {
-              this.$message.error(data.msg || i18n.t("roleConfig.fetchModelsFailed"));
-            }
-          });
+      this.spaceCapabilityLoading = true;
+      Api.model.getSpaceCatalog(({ data }) => {
+        this.spaceCapabilityLoading = false;
+        if (data.code !== 0) {
+          this.$message.error(data.msg || i18n.t("roleConfig.fetchModelsFailed"));
+          return;
         }
+        this.spaceCapabilities = (data.data || []).filter((capability) =>
+          Boolean(this.capabilityField(capability.capability))
+        );
+        this.spaceCapabilities.forEach((capability) => {
+          this.$set(
+            this.modelOptions,
+            capability.modelType,
+            (capability.models || []).map((item) => ({
+              value: item.id,
+              label: item.label,
+              isHidden: false,
+            }))
+          );
+        });
+      }, (error) => {
+        this.spaceCapabilityLoading = false;
+        this.$message.error(error?.data?.msg || i18n.t("roleConfig.fetchModelsFailed"));
       });
     },
     fetchVoiceOptions(modelId, options = {}) {
@@ -1328,22 +1235,6 @@ export default {
       return this.ttsLanguageTouched;
     },
 
-    getFunctionDisplayChar(name) {
-      if (!name || name.length === 0) return "";
-
-      for (let i = 0; i < name.length; i++) {
-        const char = name[i];
-        if (/[\u4e00-\u9fa5a-zA-Z0-9]/.test(char)) {
-          return char;
-        }
-      }
-
-      // 如果没有找到有效字符，返回第一个字符
-      return name.charAt(0);
-    },
-    showFunctionIcons(type) {
-      return type === "Intent" && this.form.model.intentModelId !== "Intent_nointent";
-    },
     handleModelChange(type, value) {
       if (type === "Intent" && value !== "Intent_nointent") {
         this.fetchAllFunctions().then((metadataReady) => {
@@ -1367,10 +1258,6 @@ export default {
           this.form.summaryMemory = this.tempSummaryMemory;
           this.tempSummaryMemory = "";
         }
-      }
-      if (type === "LLM") {
-        // 当LLM类型改变时，更新意图识别选项的可见性
-        this.updateIntentOptionsVisibility();
       }
       if (type === "TTS") {
         const rollbackState = this.cloneTtsDraft(this.lastValidTtsDraft);
@@ -1496,47 +1383,6 @@ export default {
         this.originalFunctions = JSON.parse(JSON.stringify(this.currentFunctions));
       }
       this.showFunctionDialog = false;
-    },
-    updateIntentOptionsVisibility() {
-      // 根据当前选择的LLM类型更新意图识别选项的可见性
-      const currentLlmId = this.form.model.llmModelId;
-      if (!currentLlmId || !this.modelOptions["Intent"]) return;
-
-      const llmType = this.llmModeTypeMap.get(currentLlmId);
-      if (!llmType) return;
-
-      this.modelOptions["Intent"].forEach((item) => {
-        if (item.value === "Intent_function_call") {
-          // 如果llmType是openai或ollama，允许选择function_call
-          // 否则隐藏function_call选项
-          if (llmType === "openai" || llmType === "ollama") {
-            item.isHidden = false;
-          } else {
-            item.isHidden = true;
-          }
-        } else {
-          // 其他意图识别选项始终可见
-          item.isHidden = false;
-        }
-      });
-
-      // 如果当前选择的意图识别是function_call，但LLM类型不支持，则设置为可选的第一项
-      if (
-        this.form.model.intentModelId === "Intent_function_call" &&
-        llmType !== "openai" &&
-        llmType !== "ollama"
-      ) {
-        // 找到第一个可见的选项
-        const firstVisibleOption = this.modelOptions["Intent"].find(
-          (item) => !item.isHidden
-        );
-        if (firstVisibleOption) {
-          this.form.model.intentModelId = firstVisibleOption.value;
-        } else {
-          // 如果没有可见选项，设置为Intent_nointent
-          this.form.model.intentModelId = "Intent_nointent";
-        }
-      }
     },
     // 检查是否有音频预览
     hasAudioPreview(item) {
@@ -1804,8 +1650,6 @@ export default {
         await featureManager.waitForInitialization();
         const config = featureManager.getConfig();
         this.featureStatus.voiceprintRecognition = config.voiceprintRecognition || false;
-        this.featureStatus.vad = config.vad || false;
-        this.featureStatus.asr = config.asr || false;
       } catch (error) {
         console.error("加载功能状态失败:", error);
       }
@@ -2147,6 +1991,198 @@ export default {
   background-color: #d0d8ff;
 }
 
+.model-capability-column {
+  gap: 14px;
+}
+
+.capability-panel {
+  padding: 18px;
+  border: 1px solid #e4eaf3;
+  border-radius: 20px;
+  background:
+    radial-gradient(circle at 98% 0%, rgba(80, 203, 172, .13), transparent 30%),
+    linear-gradient(145deg, #fbfdff, #f7f9fd);
+}
+
+.capability-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.capability-eyebrow {
+  color: #2d6eea;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: .11em;
+}
+
+.capability-panel-head h3 {
+  margin: 5px 0 0;
+  color: #1d2f4d;
+  font-size: 18px;
+  letter-spacing: -.025em;
+}
+
+.capability-panel-head p {
+  max-width: 560px;
+  margin: 6px 0 0;
+  color: #78869a;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.tools-button {
+  min-height: 36px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  color: #345dcc;
+  border: 1px solid #d8e2f7;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, .8);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color .2s, box-shadow .2s, transform .2s;
+}
+
+.tools-button:hover {
+  border-color: #a9bee9;
+  box-shadow: 0 8px 18px rgba(52, 93, 204, .1);
+  transform: translateY(-1px);
+}
+
+.tools-button span {
+  min-width: 20px;
+  padding: 2px 6px;
+  color: #65738a;
+  border-radius: 999px;
+  background: #edf1f7;
+  text-align: center;
+}
+
+.capability-grid {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px;
+}
+
+.capability-card {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #e5eaf2;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, .92);
+  box-shadow: 0 8px 24px rgba(24, 48, 88, .04);
+}
+
+.capability-card.unavailable {
+  background: rgba(248, 250, 253, .82);
+  box-shadow: none;
+}
+
+.capability-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.capability-icon {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  font-size: 17px;
+}
+
+.tone-conversation .capability-icon {
+  color: #315fda;
+  background: #e9f0ff;
+}
+
+.tone-vision .capability-icon {
+  color: #7b56cf;
+  background: #f2edff;
+}
+
+.tone-voice .capability-icon {
+  color: #1f9279;
+  background: #e7f8f3;
+}
+
+.tone-memory .capability-icon {
+  color: #ca7840;
+  background: #fff2e8;
+}
+
+.capability-card-head h4 {
+  margin: 0;
+  color: #283a58;
+  font-size: 14px;
+}
+
+.capability-state {
+  display: inline-block;
+  margin-top: 3px;
+  color: #8a95a6;
+  font-size: 10px;
+}
+
+.capability-select {
+  width: 100%;
+  margin-top: 12px;
+}
+
+.capability-select ::v-deep .el-input__inner {
+  height: 38px;
+  border-color: #dde4ee;
+  border-radius: 10px;
+  background: #f9fbfe;
+  color: #34445c;
+  font-size: 12px;
+}
+
+.capability-description {
+  min-height: 32px;
+  margin: 8px 0 0;
+  color: #8691a3;
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.capability-memory-options {
+  min-width: 0;
+  margin-top: 9px;
+  justify-content: flex-start;
+}
+
+.capability-memory-options ::v-deep .el-radio-button__inner {
+  padding: 7px 9px;
+  font-size: 11px;
+}
+
+.capability-empty {
+  min-height: 120px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 8px;
+  color: #8693a7;
+  font-size: 12px;
+}
+
+.capability-empty i {
+  color: #b3c0d3;
+  font-size: 28px;
+}
+
 .model-select-wrapper {
   display: flex;
   align-items: center;
@@ -2406,6 +2442,42 @@ export default {
   width: 90px;
   &::v-deep(.el-input__inner) {
     width: 90px !important;
+  }
+}
+
+@media (max-width: 1100px) {
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .capability-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .capability-panel {
+    padding: 14px;
+    border-radius: 16px;
+  }
+
+  .capability-panel-head {
+    flex-direction: column;
+  }
+
+  .tools-button {
+    align-self: stretch;
+    justify-content: center;
+  }
+
+  .capability-grid,
+  .model-row {
+    grid-template-columns: 1fr;
+    display: grid;
+  }
+
+  .model-row .language-select-item {
+    max-width: none;
   }
 }
 

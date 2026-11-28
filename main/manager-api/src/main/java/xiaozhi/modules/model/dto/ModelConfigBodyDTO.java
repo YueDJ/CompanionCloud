@@ -28,6 +28,12 @@ public class ModelConfigBodyDTO {
     @Schema(description = "是否启用")
     private Integer isEnabled;
 
+    @Schema(description = "是否开放给空间使用者选择(0否 1是)")
+    private Integer spaceAvailable;
+
+    @Schema(description = "空间使用者看到的展示名称")
+    private String spaceDisplayName;
+
     @Schema(description = "模型配置(JSON格式)")
     private JSONObject configJson;
 

@@ -162,7 +162,7 @@ const ROUTE_TITLES = {
   voiceCloneManagement: '声音与音色',
   voiceResourceManagement: '声音与音色',
   addressBookManagement: '通讯录',
-  modelConfig: '模型配置',
+  modelConfig: '模型服务',
   agentTemplateManagement: '人格模板',
   featureManagement: '功能配置',
   paramsManagement: '参数管理',
@@ -218,6 +218,7 @@ export default {
     },
     tenantName() {
       if (this.$route.name === 'platform') return '平台控制台'
+      if (!this.tenantScope && this.isPlatformAdmin) return '平台控制台'
       return this.tenant.name || this.$t('system.name') || '我的陪伴空间'
     },
     memberCount() {
@@ -230,7 +231,7 @@ export default {
     },
     roleLabel() {
       if (this.platformMode) return '平台超级管理员'
-      if (this.$route.name === 'platform' && this.isPlatformAdmin) return '平台超级管理员'
+      if (!this.tenantScope && this.isPlatformAdmin) return '平台超级管理员'
       const labels = { owner: '空间所有者', admin: '管理员', member: '成员' }
       return labels[this.tenant.currentUserRole] || '空间成员'
     },
@@ -276,6 +277,7 @@ export default {
       }
       if (this.navigationCapabilities.showPlatformManagement) {
         items.push({ path: '/platform', label: '平台管理', icon: 'el-icon-s-tools', names: ['platform'] })
+        items.push({ path: '/model-config', label: '模型服务', icon: 'el-icon-cpu', names: ['ModelConfig'] })
       }
       return items
     }

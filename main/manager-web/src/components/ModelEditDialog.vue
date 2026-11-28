@@ -36,6 +36,34 @@
         </el-form-item>
       </div>
 
+      <div v-if="supportsSpaceAvailability" class="space-publication">
+        <div class="publication-copy">
+          <span class="publication-icon"><i class="el-icon-s-promotion"></i></span>
+          <div>
+            <div class="publication-title">
+              {{ $t("modelConfigDialog.spacePublication") }}
+              <el-switch
+                v-model="form.spaceAvailable"
+                :active-value="1"
+                :inactive-value="0"
+                class="custom-switch"
+              ></el-switch>
+            </div>
+            <p>{{ $t("modelConfigDialog.spaceAvailableHint") }}</p>
+          </div>
+        </div>
+        <el-input
+          v-if="form.spaceAvailable === 1"
+          v-model="form.spaceDisplayName"
+          maxlength="100"
+          show-word-limit
+          :placeholder="$t('modelConfigDialog.enterSpaceDisplayName')"
+          class="publication-name"
+        >
+          <template slot="prepend">{{ $t("modelConfigDialog.spaceDisplayName") }}</template>
+        </el-input>
+      </div>
+
       <div class="form-row">
         <el-form-item :label="$t('modelConfigDialog.supplier')" prop="supplier" style="flex: 1">
           <el-select v-model="form.configJson.type" :placeholder="$t('modelConfigDialog.selectSupplier')"
@@ -145,6 +173,8 @@ export default {
         modelName: "",
         isDefault: false,
         isEnabled: false,
+        spaceAvailable: 0,
+        spaceDisplayName: "",
         docLink: "",
         remark: "",
         sort: 0,
@@ -165,6 +195,9 @@ export default {
         result.push(this.dynamicCallInfoFields.slice(i, i + chunkSize));
       }
       return result;
+    },
+    supportsSpaceAvailability() {
+      return ["llm", "vllm", "tts", "memory"].includes(String(this.modelType || "").toLowerCase());
     },
   },
   watch: {
@@ -206,6 +239,8 @@ export default {
         modelName: "",
         isDefault: false,
         isEnabled: false,
+        spaceAvailable: 0,
+        spaceDisplayName: "",
         docLink: "",
         remark: "",
         sort: 0,
@@ -268,6 +303,8 @@ export default {
         modelName: this.form.modelName,
         isDefault: this.form.isDefault ? 1 : 0,
         isEnabled: this.form.isEnabled ? 1 : 0,
+        spaceAvailable: this.supportsSpaceAvailability && this.form.spaceAvailable ? 1 : 0,
+        spaceDisplayName: this.supportsSpaceAvailability ? this.form.spaceDisplayName : "",
         docLink: this.form.docLink,
         remark: this.form.remark,
         sort: this.form.sort || 0,
@@ -367,6 +404,8 @@ export default {
         modelName: model.modelName,
         isDefault: model.isDefault,
         isEnabled: model.isEnabled,
+        spaceAvailable: Number(model.spaceAvailable) || 0,
+        spaceDisplayName: model.spaceDisplayName || "",
         docLink: model.docLink,
         remark: model.remark,
         sort: Number(model.sort) || 0,
@@ -527,6 +566,52 @@ export default {
     height: 1px;
     background: #e9e9e9;
     margin-bottom: 18px;
+  }
+
+  .space-publication {
+    margin: 2px 0 16px;
+    padding: 14px 16px;
+    border: 1px solid #dfe7f4;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #f7faff, #f1f8f6);
+  }
+
+  .publication-copy {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+  }
+
+  .publication-icon {
+    width: 34px;
+    height: 34px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    color: #2e6eea;
+    border-radius: 10px;
+    background: #e8f0ff;
+    font-size: 17px;
+  }
+
+  .publication-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #263b5f;
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .publication-copy p {
+    margin: 4px 0 0;
+    color: #7a879b;
+    font-size: 12px;
+    line-height: 1.6;
+  }
+
+  .publication-name {
+    margin-top: 12px;
   }
 
   .form-row {

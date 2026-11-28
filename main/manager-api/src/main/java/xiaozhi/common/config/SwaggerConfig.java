@@ -35,7 +35,7 @@ public class SwaggerConfig {
     public GroupedOpenApi modelApi() {
         return GroupedOpenApi.builder()
                 .group("models")
-                .pathsToMatch("/models/**")
+                .pathsToMatch("/models/**", "/platform/models/**")
                 .build();
     }
 
@@ -51,7 +51,7 @@ public class SwaggerConfig {
     public GroupedOpenApi timbreApi() {
         return GroupedOpenApi.builder()
                 .group("timbre")
-                .pathsToMatch("/ttsVoice/**")
+                .pathsToMatch("/platform/ttsVoice/**")
                 .build();
     }
 

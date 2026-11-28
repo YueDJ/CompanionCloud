@@ -3,7 +3,10 @@
     <HeaderBar />
 
     <div class="operation-bar">
-      <h2 class="page-title">{{ $t("modelConfig." + activeTab) }}</h2>
+      <div class="page-heading">
+        <h2 class="page-title">{{ $t("modelConfig." + activeTab) }}</h2>
+        <p v-if="supportsSpaceAvailability">{{ $t("modelConfig.spaceUsageHint") }}</p>
+      </div>
       <div class="action-group">
         <div class="search-group">
           <el-input
@@ -134,6 +137,32 @@
                     :inactive-value="0"
                     @change="handleDefaultChange(scope.row)"
                   />
+                </template>
+              </el-table-column>
+              <el-table-column
+                v-if="supportsSpaceAvailability"
+                :label="$t('modelConfig.spaceUsage')"
+                align="center"
+                width="220"
+              >
+                <template slot-scope="scope">
+                  <div class="space-usage-cell">
+                    <el-switch
+                      v-model="scope.row.spaceAvailable"
+                      active-color="#39b89a"
+                      inactive-color="#DCDFE6"
+                      :active-value="1"
+                      :inactive-value="0"
+                      @change="handleSpaceAvailabilityChange(scope.row)"
+                    />
+                    <span :class="['space-usage-label', { enabled: scope.row.spaceAvailable === 1 }]">
+                      {{
+                        scope.row.spaceAvailable === 1
+                          ? (scope.row.spaceDisplayName || scope.row.modelName)
+                          : $t("modelConfig.platformOnly")
+                      }}
+                    </span>
+                  </div>
                 </template>
               </el-table-column>
               <el-table-column
@@ -295,6 +324,9 @@ export default {
       return (
         this.$t("modelConfig." + this.activeTab) || this.$t("modelConfig.modelConfig")
       );
+    },
+    supportsSpaceAvailability() {
+      return ["llm", "vllm", "tts", "memory"].includes(this.activeTab);
     },
   },
 
@@ -555,6 +587,18 @@ export default {
         }
       });
     },
+    handleSpaceAvailabilityChange(model) {
+      const targetStatus = model.spaceAvailable;
+      Api.model.updateSpaceAvailability(model.id, targetStatus, ({ data }) => {
+        if (data.code === 0) {
+          this.$message.success(this.$t("modelConfig.spaceAvailabilitySuccess"));
+          this.loadData();
+          return;
+        }
+        model.spaceAvailable = targetStatus === 1 ? 0 : 1;
+        this.$message.error(data.msg || this.$t("modelConfig.spaceAvailabilityFailed"));
+      });
+    },
   },
 };
 </script>
@@ -596,9 +640,37 @@ export default {
   padding: 16px 24px;
 }
 
+.page-heading p {
+  margin: 6px 0 0;
+  color: #7f8b9f;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
 .page-title {
   font-size: 24px;
   margin: 0;
+}
+
+.space-usage-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.space-usage-label {
+  max-width: 132px;
+  overflow: hidden;
+  color: #929cad;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.space-usage-label.enabled {
+  color: #238269;
+  font-weight: 650;
 }
 
 .content-panel {
