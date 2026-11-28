@@ -128,6 +128,15 @@ function sendRequest() {
                 if (isNotNull(store.getters.getToken)) {
                     this._header.Authorization = 'Bearer ' + (JSON.parse(store.getters.getToken)).token
                 }
+                const scopeRaw = localStorage.getItem('tenantScope')
+                if (scopeRaw) {
+                    try {
+                        const scope = JSON.parse(scopeRaw)
+                        if (scope && scope.scopeId) {
+                            this._header['X-Tenant-Scope'] = scope.scopeId
+                        }
+                    } catch (e) { /* ignore malformed local state */ }
+                }
 
                 // 打印请求信息
                 fly.request(this._url, this._data, {
@@ -222,6 +231,10 @@ function httpHandlerError(info, failCallback, networkFailCallback) {
         } else if (info.data.code === 401) {
             store.commit('clearAuth');
             goToPage(Constant.PAGE.LOGIN, true);
+            return true
+        } else if (info.data.code === 10210 || info.data.code === 10211) {
+            store.commit('clearTenantContext')
+            goToPage('/space-select', true)
             return true
         } else {
             // 直接使用后端返回的国际化消息

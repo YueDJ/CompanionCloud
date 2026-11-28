@@ -6,22 +6,30 @@ import org.springframework.stereotype.Component;
 import xiaozhi.common.exception.ErrorCode;
 import xiaozhi.common.exception.RenException;
 import xiaozhi.common.tenant.TenantContext;
-import xiaozhi.modules.security.user.SecurityUser;
+import xiaozhi.modules.auth.vo.TenantScopeVO;
 import xiaozhi.modules.tenant.enums.TenantRole;
 
 @Component
 public class TenantAccessGuard {
+    private final TenantScopeService tenantScopeService;
+
+    public TenantAccessGuard(TenantScopeService tenantScopeService) {
+        this.tenantScopeService = tenantScopeService;
+    }
 
     public String requireMember() {
-        String tenantId = TenantContext.requireTenantId();
+        TenantScopeVO scope = tenantScopeService.requireCurrentScope();
+        String tenantId = scope.getTenantId();
         if (StringUtils.isBlank(tenantId)) {
             throw new RenException(ErrorCode.TENANT_NOT_ASSIGNED);
         }
+        TenantContext.setScope(scope);
         return tenantId;
     }
 
     public void requireResourceManager() {
-        if (SecurityUser.isSuperAdmin()) {
+        TenantScopeVO scope = tenantScopeService.requireCurrentScope();
+        if (TenantScopeVO.PLATFORM_SCOPE.equals(scope.getScopeType())) {
             return;
         }
         requireMember();
@@ -31,21 +39,30 @@ public class TenantAccessGuard {
     }
 
     public void requireMemberManager() {
-        if (SecurityUser.isSuperAdmin()) {
-            return;
-        }
-        requireMember();
-        if (!currentRole().canManageMembers()) {
+        TenantScopeVO scope = tenantScopeService.requireCurrentScope();
+        if (!canManageMembers(scope)) {
             throw new RenException(ErrorCode.NO_PERMISSION);
         }
+        requireMember();
     }
 
     public TenantRole currentRole() {
-        String role = SecurityUser.getTenantRole();
+        String role = tenantScopeService.requireCurrentScope().getRole();
         try {
             return TenantRole.from(role);
         } catch (IllegalArgumentException exception) {
             throw new RenException(ErrorCode.TENANT_ROLE_INVALID);
         }
+    }
+
+    public boolean isPlatformScope() {
+        return TenantScopeVO.PLATFORM_SCOPE.equals(
+                tenantScopeService.requireCurrentScope().getScopeType());
+    }
+
+    public static boolean canManageMembers(TenantScopeVO scope) {
+        return scope != null
+                && TenantScopeVO.MEMBER_SCOPE.equals(scope.getScopeType())
+                && TenantRole.OWNER.value().equals(scope.getRole());
     }
 }
