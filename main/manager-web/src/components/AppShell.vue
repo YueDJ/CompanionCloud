@@ -9,7 +9,7 @@
         <span class="brand-name">CompanionCloud</span>
       </button>
 
-      <button class="space-switcher" type="button" @click="navigate('/space-settings')">
+      <button class="space-switcher" type="button" @click="openSpaceSwitcher">
         <span class="space-avatar">{{ spaceInitial }}</span>
         <span class="space-copy">
           <b>{{ tenantName }}</b>
@@ -133,6 +133,17 @@
         </div>
       </header>
 
+      <div v-if="platformMode" class="platform-mode-bar">
+        <span class="platform-mode-mark"><i class="el-icon-s-platform"></i></span>
+        <div>
+          <b>平台管理员模式</b>
+          <small>目标空间：{{ tenantName }} · {{ tenant.id }}</small>
+        </div>
+        <button type="button" @click="returnToPlatform">
+          <i class="el-icon-back"></i> 返回全部空间
+        </button>
+      </div>
+
       <main class="app-viewport">
         <slot></slot>
       </main>
@@ -194,8 +205,16 @@ export default {
   computed: {
     ...mapState({
       userInfo: state => state.userInfo,
-      tenant: state => state.tenant
+      tenant: state => state.tenant,
+      tenantScope: state => state.tenantScope,
+      authContext: state => state.authContext
     }),
+    platformMode() {
+      return Boolean(this.tenantScope && this.tenantScope.scopeType === 'platform_scope')
+    },
+    hasMultipleSpaces() {
+      return (this.authContext.memberships || []).length > 1
+    },
     tenantName() {
       return this.tenant.name || this.$t('system.name') || '我的陪伴空间'
     },
@@ -203,6 +222,7 @@ export default {
       return this.tenant.memberCount || 0
     },
     roleLabel() {
+      if (this.platformMode) return '平台超级管理员'
       const labels = { owner: '空间所有者', admin: '管理员', member: '成员' }
       return labels[this.tenant.currentUserRole] || '空间成员'
     },
@@ -237,10 +257,11 @@ export default {
       return items
     },
     managementNavigation() {
-      const items = [
-        { path: '/members', label: '成员与权限', icon: 'el-icon-user-solid', names: ['members'] },
-        { path: '/space-settings', label: '空间设置', icon: 'el-icon-setting', names: ['spaceSettings'] }
-      ]
+      const items = []
+      if (!this.platformMode && this.tenant.currentUserRole === 'owner') {
+        items.push({ path: '/members', label: '成员与权限', icon: 'el-icon-user-solid', names: ['members'] })
+      }
+      items.push({ path: '/space-settings', label: '空间设置', icon: 'el-icon-setting', names: ['spaceSettings'] })
       if (this.userInfo.superAdmin) {
         items.push({ path: '/platform', label: '平台管理', icon: 'el-icon-s-tools', names: ['platform'] })
       }
@@ -263,6 +284,10 @@ export default {
     async loadShellContext() {
       await featureManager.waitForInitialization()
       this.features = featureManager.getConfig()
+
+      if (!this.tenantScope || !this.tenantScope.scopeId) {
+        return
+      }
 
       Api.tenant.getCurrent(({ data }) => {
         if (data.code === 0 && data.data) {
@@ -291,8 +316,29 @@ export default {
     isActive(item) {
       return item.names.includes(this.$route.name)
     },
+    openSpaceSwitcher() {
+      if (this.platformMode) {
+        this.returnToPlatform()
+        return
+      }
+      if (!this.hasMultipleSpaces) {
+        this.navigate('/space-settings')
+        return
+      }
+      Api.auth.logoutScope(() => {
+        this.$store.commit('clearTenantContext')
+        this.$router.push('/space-select')
+      }, () => {
+        this.$store.commit('clearTenantContext')
+        this.$router.push('/space-select')
+      })
+    },
     navigate(path) {
       this.mobileNavOpen = false
+      if (path === '/platform' && this.platformMode) {
+        this.returnToPlatform()
+        return
+      }
       if (this.$route.path !== path) this.$router.push(path)
     },
     submitSearch() {
@@ -322,6 +368,16 @@ export default {
       } else if (command === 'about') {
         this.$router.push('/about')
       }
+    },
+    returnToPlatform() {
+      Api.auth.logoutScope(() => {
+        this.$store.commit('clearTenantContext')
+        this.$store.commit('setAuthContext', {})
+        this.$router.push('/platform')
+      }, () => {
+        this.$store.commit('clearTenantContext')
+        this.$router.push('/platform')
+      })
     }
   }
 }
@@ -740,6 +796,54 @@ export default {
 .user-button > i {
   color: #9aa3b1;
   font-size: 12px;
+}
+
+.platform-mode-bar {
+  margin: 12px 28px 0;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  color: #fff;
+  border-radius: 12px;
+  background: linear-gradient(100deg, #172541, #2c5ca5);
+  box-shadow: 0 10px 28px rgba(25, 50, 92, .15);
+}
+
+.platform-mode-mark {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: #7de0c9;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .09);
+}
+
+.platform-mode-bar > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.platform-mode-bar b,
+.platform-mode-bar small {
+  display: block;
+}
+
+.platform-mode-bar small {
+  margin-top: 3px;
+  color: rgba(255, 255, 255, .62);
+  font-size: 11px;
+}
+
+.platform-mode-bar button {
+  padding: 7px 10px;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, .18);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .08);
+  cursor: pointer;
 }
 
 .app-viewport {
