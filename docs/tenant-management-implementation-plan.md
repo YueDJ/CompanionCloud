@@ -946,7 +946,7 @@ scope 至少包含：
 | M2 | 完成 | 后端注册 API、Shiro 匿名路由、公开注册开关、管理端页面/入口和移动端页面/跳转全部关闭；增加受控部署初始化和一次性邀请激活。`/device/register` 保留。 |
 | M3 | 完成 | owner 邀请、角色调整、移出、多空间选择、`member_scope`、目标 tenant SQL 过滤及按空间失效已实现；移出成员不吊销全局 token。 |
 | M4 | 完成 | 平台总览、空间列表/详情、空间进入、`platform_scope`、平台管理员模式、返回全部空间和跨空间内容审计已实现。 |
-| M5 | 完成（外部供应商适配待真实环境） | owner 删除申请、平台审批/强制删除、7 天冷静期、owner 转移、异步删除任务、快照、幂等、重试、RAGFlow/Redis/文件/数据库清理和审计已实现。声音供应商缺少可用删除 API 时保留外部定位并使任务失败重试。 |
+| M5 | 完成（外部供应商适配待真实环境） | owner 删除申请、平台审批/驳回、7 天冷静期、owner 转移、异步删除任务、快照、幂等、重试、RAGFlow/Redis/文件/数据库清理和审计已实现。驳回使用 pending 状态 CAS，恢复空间并清理全部删除字段。声音供应商缺少可用删除 API 时保留外部定位并使任务失败重试。 |
 | M6 | 自动化完成；目标快照待提供 | WSL Docker 使用 MySQL 8.4 + Redis 7.4 执行真实连接测试；空库应用 116 个 Liquibase changeset，`202611281300` 为最新记录。只读完整性审计在真实 MySQL 上成功执行，15 张租户资源表均为 0 条空 `tenant_id`。目标库快照和真实历史数据完整性检查未进行。 |
 | M7 | 自动化完成；外部链路待环境 | 注册关闭、权限矩阵、tenant scope、最后管理员保护和删除重试有自动测试。OTA、WebSocket、MQTT+UDP、RAGFlow 和实体设备验收需要可用环境/凭证。 |
 
@@ -983,8 +983,8 @@ mvn -B test -DskipTests=false \
 
 2026-11-28 实际验收结果：
 
-- 后端：`Tests run: 235, Failures: 0, Errors: 0, Skipped: 0`，`BUILD SUCCESS`；真实连接 MySQL 8.4 和 Redis 7.4。
-- 管理端：契约测试 `15/15`，Vitest `75/75`，生产构建成功；构建仍报告 74 个仓库既有样式导出警告和大资源体积警告。
+- 后端：`Tests run: 239, Failures: 0, Errors: 0, Skipped: 0`，`BUILD SUCCESS`；真实连接 MySQL 8.4 和 Redis 7.4。
+- 管理端：契约测试 `17/17`，Vitest `75/75`，生产构建成功；构建仍报告 74 个仓库既有样式导出警告和大资源体积警告。
 - 移动端：快照测试 `20/20`，`vue-tsc --noEmit` 通过，H5 生产构建成功。
 - Liquibase：空库成功执行全部 116 个 changeset，最新为 `202611281300`；`server.allow_user_register` 参数记录为 0。
 - 完整性审计：`scripts/tenant-integrity-audit.sql` 在真实 MySQL 执行成功；异常聚合 query 返回零行，租户资源空归属固定统计全部为 0。
@@ -1001,4 +1001,17 @@ mvn -B test -DskipTests=false \
 - 平台管理员进入目标空间时仍显示 owner 级空间内容导航，但不显示成员管理。
 - 多空间用户从平台控制台进入人格库等页面时，选择空间后通过受限白名单返回原目标页面。
 
-管理端在 WSL 中验证：契约测试 `15/15`，Vitest `75/75`，生产构建成功。真实 YDJ 账号上下文验证为 `platformAdmin=true` 且包含 owner 空间；纯 `admin` 账号验证为 `platformAdmin=true`、成员关系为空。
+管理端在 WSL 中验证：契约测试 `17/17`，Vitest `75/75`，生产构建成功。真实 YDJ 账号上下文验证为 `platformAdmin=true` 且包含 owner 空间；纯 `admin` 账号验证为 `platformAdmin=true`、成员关系为空。
+
+### 22.4 删除审核与 owner 邀请修复
+
+- 平台删除审核同时支持批准和驳回。驳回通过 `status='pending'` 条件更新抢占任务，避免与调度器并发误恢复；空间、任务和审计在同一数据库事务内完成。
+- owner 邀请链接改为使用 Vue hash 路由，生成的地址是 `/#/invite/<token>`。
+- 已有账号必须先登录；页面识别当前登录身份，目标账号可直接使用当前 token 接受邀请，其他账号必须先切换。
+- 邀请信息增加 `existingAccount`，用于区分新账号设置密码和已有账号登录确认。
+- 邀请接受后若当前账号已登录，立即切换到新 owner 空间，不再错误清除 token 或强制重新登录。
+
+2026-11-28 WSL 真实数据验收：
+
+- 删除驳回：HTTP 成功；空间状态从 `2` 恢复为 `1`；申请时间、审批时间和冷静期字段全部为 `NULL`；任务状态为 `rejected`，`next_retry_at` 为 `NULL`；存在成功审计记录。
+- YDJ owner 邀请：`existingAccount=true`；使用 YDJ 当前 bearer token 接受成功；`owner_user_id` 正确写入；成员关系为 `owner/active/version=1`；邀请变为 `accepted`；二次使用返回 `10214`。

@@ -245,6 +245,13 @@ export default {
         }
         const context = data.data
         this.$store.commit('setAuthContext', context)
+        const pendingInvitationPath = localStorage.getItem('pendingInvitationPath')
+        if (pendingInvitationPath) {
+          localStorage.removeItem('pendingInvitationPath')
+          this.$store.commit('clearTenantContext')
+          this.$router.replace(pendingInvitationPath)
+          return
+        }
         if (context.currentScope) {
           this.$store.commit('setTenantScope', context.currentScope)
           this.$router.replace('/home')

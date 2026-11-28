@@ -25,6 +25,7 @@ import xiaozhi.modules.platform.vo.PlatformTenantVO;
 import xiaozhi.modules.platform.entity.PlatformAuditEntity;
 import xiaozhi.modules.platform.service.PlatformAuditService;
 import xiaozhi.modules.tenant.entity.TenantDeleteJobEntity;
+import xiaozhi.modules.tenant.dto.TenantDeleteRequestDTO;
 import xiaozhi.modules.tenant.service.TenantDeletionService;
 import xiaozhi.modules.tenant.vo.InvitationCreatedVO;
 
@@ -100,6 +101,13 @@ public class PlatformTenantController {
     @PostMapping("/tenants/{tenantId}/delete/approve")
     public Result<Void> approveDeletion(@PathVariable String tenantId) {
         tenantDeletionService.approve(tenantId);
+        return new Result<>();
+    }
+
+    @PostMapping("/tenants/{tenantId}/delete/reject")
+    public Result<Void> rejectDeletion(@PathVariable String tenantId,
+            @RequestBody(required = false) TenantDeleteRequestDTO dto) {
+        tenantDeletionService.reject(tenantId, dto == null ? null : dto.getReason());
         return new Result<>();
     }
 

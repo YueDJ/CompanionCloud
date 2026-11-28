@@ -101,6 +101,8 @@ public class TenantInvitationServiceImpl implements TenantInvitationService {
         info.setTarget(invite.getTarget());
         info.setStatus(invite.getStatus());
         info.setExpiresAt(invite.getExpiresAt());
+        info.setExistingAccount(userDao.selectCount(new LambdaQueryWrapper<SysUserEntity>()
+                .eq(SysUserEntity::getUsername, invite.getTarget())) > 0);
         return info;
     }
 
@@ -109,7 +111,7 @@ public class TenantInvitationServiceImpl implements TenantInvitationService {
     public TenantInfoVO accept(String rawToken, String bearerToken, String username, String password) {
         TenantInviteEntity invite = requireValidInvite(rawToken);
         TenantEntity tenant = tenantDao.selectById(invite.getTenantId());
-        if (tenant == null || Integer.valueOf(4).equals(tenant.getStatus())) {
+        if (tenant == null || !Integer.valueOf(1).equals(tenant.getStatus())) {
             throw new RenException(ErrorCode.TENANT_NOT_FOUND);
         }
         String normalizedUsername = normalizeTarget("username", username);

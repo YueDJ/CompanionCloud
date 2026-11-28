@@ -38,10 +38,31 @@ test('dual-role users keep member navigation after opening the platform console'
   assert.match(shell, /showSpaceNavigation/)
   assert.match(shell, /showPlatformManagement/)
   assert.match(platform, /返回我的空间/)
+  assert.match(platform, /getContext/)
 })
 
 test('pure platform administrators are routed to platform from empty membership views', () => {
   const spaceSelect = read('src/views/SpaceSelectView.vue')
   assert.match(spaceSelect, /emptyMembershipRoute/)
   assert.doesNotMatch(spaceSelect, /replace\('\/no-space'\)/)
+})
+
+test('owner invitations use hash routing and existing accounts accept with the current login', () => {
+  const platform = read('src/views/PlatformView.vue')
+  const invitation = read('src/views/InvitationAcceptView.vue')
+
+  assert.match(platform, /url\.hash\s*=\s*this\.invitePath/)
+  assert.match(platform, /writeText\(inviteUrl\)/)
+  assert.match(invitation, /loggedInAsTarget/)
+  assert.match(invitation, /使用当前账号接受邀请/)
+  assert.match(invitation, /pendingInvitationPath/)
+})
+
+test('platform delete review exposes both approval and rejection', () => {
+  const platform = read('src/views/PlatformView.vue')
+  const api = read('src/apis/module/platform.js')
+
+  assert.match(platform, /驳回删除申请/)
+  assert.match(platform, /command === 'reject'/)
+  assert.match(api, /delete\/reject/)
 })

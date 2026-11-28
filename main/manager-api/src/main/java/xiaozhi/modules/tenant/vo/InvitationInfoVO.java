@@ -11,4 +11,5 @@ public class InvitationInfoVO {
     private String target;
     private String status;
     private Date expiresAt;
+    private boolean existingAccount;
 }

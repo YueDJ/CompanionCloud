@@ -5,6 +5,7 @@ import static xiaozhi.modules.tenant.entity.TenantDeleteJobEntity.COMPLETED;
 import static xiaozhi.modules.tenant.entity.TenantDeleteJobEntity.FAILED;
 import static xiaozhi.modules.tenant.entity.TenantDeleteJobEntity.PENDING;
 import static xiaozhi.modules.tenant.entity.TenantDeleteJobEntity.RETRY;
+import static xiaozhi.modules.tenant.entity.TenantDeleteJobEntity.REJECTED;
 import static xiaozhi.modules.tenant.entity.TenantDeleteJobEntity.RUNNING;
 
 import java.time.Instant;
@@ -31,6 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 
 import lombok.extern.slf4j.Slf4j;
 import xiaozhi.common.exception.ErrorCode;
@@ -227,6 +229,70 @@ public class TenantDeletionServiceImpl implements TenantDeletionService {
         jobDao.updateById(job);
         auditService.requireRecord("TENANT_DELETE_APPROVE", tenantId, "success",
                 Map.of("jobId", job.getId()));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void reject(String tenantId, String reason) {
+        platformAdminService.requirePlatformAdmin();
+        TenantEntity tenant = requireTenant(tenantId);
+        if (!Integer.valueOf(2).equals(tenant.getStatus())) {
+            throw new RenException(ErrorCode.TENANT_LIFECYCLE_CONFLICT);
+        }
+        TenantDeleteJobEntity job = jobDao.selectOne(
+                new LambdaQueryWrapper<TenantDeleteJobEntity>()
+                        .eq(TenantDeleteJobEntity::getTenantId, tenantId)
+                        .eq(TenantDeleteJobEntity::getStatus, PENDING)
+                        .orderByDesc(TenantDeleteJobEntity::getCreatedAt)
+                        .last("LIMIT 1"));
+        if (job == null) {
+            throw new RenException(ErrorCode.TENANT_LIFECYCLE_CONFLICT,
+                    "删除任务已经开始，不能驳回");
+        }
+        Date now = new Date();
+        job.setStatus(REJECTED);
+        job.setCurrentStep("rejected");
+        job.setNextRetryAt(null);
+        job.setLastError(StringUtils.abbreviate(reason, 1000));
+        job.setUpdatedAt(now);
+        int rejected = jobDao.update(null, new UpdateWrapper<TenantDeleteJobEntity>()
+                .set("status", REJECTED)
+                .set("current_step", "rejected")
+                .set("next_retry_at", null)
+                .set("last_error", StringUtils.abbreviate(reason, 1000))
+                .set("updated_at", now)
+                .eq("id", job.getId())
+                .eq("status", PENDING));
+        if (rejected == 0) {
+            throw new RenException(ErrorCode.TENANT_LIFECYCLE_CONFLICT,
+                    "删除任务已经开始，不能驳回");
+        }
+
+        tenant.setStatus(1);
+        tenant.setDeleteRequestedAt(null);
+        tenant.setDeleteRequestedBy(null);
+        tenant.setDeleteApprovedAt(null);
+        tenant.setDeleteApprovedBy(null);
+        tenant.setDeleteAfter(null);
+        tenant.setUpdateDate(now);
+        int tenantUpdated = tenantDao.update(null, new UpdateWrapper<TenantEntity>()
+                .set("status", 1)
+                .set("delete_requested_at", null)
+                .set("delete_requested_by", null)
+                .set("delete_approved_at", null)
+                .set("delete_approved_by", null)
+                .set("delete_after", null)
+                .set("update_date", now)
+                .eq("id", tenantId)
+                .eq("status", 2));
+        if (tenantUpdated == 0) {
+            throw new RenException(ErrorCode.TENANT_LIFECYCLE_CONFLICT,
+                    "空间删除状态已变化");
+        }
+
+        auditService.requireRecord("TENANT_DELETE_REJECT", tenantId, "success",
+                Map.of("jobId", job.getId(),
+                        "reason", StringUtils.defaultString(reason)));
     }
 
     @Override
