@@ -12,7 +12,7 @@
 import type { LoginData } from '@/api/auth'
 import type { Language } from '@/store/lang'
 import { computed, onMounted, ref } from 'vue'
-import { login } from '@/api/auth'
+import { getAuthContext, login, selectTenant } from '@/api/auth'
 // #ifdef APP-PLUS
 // App 端随机源桥接：为 SM2 加密提供安全随机数（无视觉展示）
 import SecureRandomBridge from '@/components/secure-random-bridge/index.vue'
@@ -74,7 +74,7 @@ const selectedAreaName = ref('中国大陆')
 
 // 计算属性：是否启用手机号登录
 const enableMobileLogin = computed(() => {
-  return configStore.config.enableMobileRegister
+  return configStore.config.enableMobileLogin
 })
 
 // 计算属性：区号列表
@@ -106,13 +106,6 @@ function selectAreaCode(item: { name: string, key: string }) {
 // 关闭区号选择弹窗
 function closeAreaCodeSheet() {
   showAreaCodeSheet.value = false
-}
-
-// 跳转到注册页面
-function goToRegister() {
-  uni.navigateTo({
-    url: '/pages/register/index',
-  })
 }
 
 // 跳转到忘记密码页面
@@ -233,6 +226,22 @@ async function handleLogin() {
     // 存储token
     uni.setStorageSync('token', JSON.stringify(response))
     await userStore.getUserInfo()
+    const context = await getAuthContext()
+    if (context.currentScope) {
+      uni.setStorageSync('tenantScope', JSON.stringify(context.currentScope))
+    }
+    else if (context.memberships?.length === 1) {
+      const scope = await selectTenant(context.memberships[0].tenantId)
+      uni.setStorageSync('tenantScope', JSON.stringify(scope))
+    }
+    else if (context.memberships?.length > 1) {
+      uni.reLaunch({ url: '/pages/space-select/index' })
+      return
+    }
+    else {
+      uni.reLaunch({ url: '/pages/no-space/index' })
+      return
+    }
 
     toast.success(t('message.loginSuccess'))
 
@@ -391,12 +400,6 @@ onMounted(async () => {
         </view>
 
         <view class="hint-row">
-          <view class="register-hint">
-            <text class="register-link" @click="goToRegister">
-              {{ t('login.noAccount') }}
-            </text>
-          </view>
-
           <view class="forgot-password">
             <text class="forgot-text" @click="goToForgotPassword">
               {{ t('login.forgotPassword') }}

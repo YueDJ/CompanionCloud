@@ -5,10 +5,9 @@ import { getPublicConfig } from '@/api/auth'
 
 // 初始化状态
 const initialConfigState: PublicConfig = {
-  enableMobileRegister: false,
+  enableMobileLogin: false,
   version: '',
   year: '',
-  allowUserRegister: false,
   mobileAreaList: [],
   beianIcpNum: '',
   beianGaNum: '',

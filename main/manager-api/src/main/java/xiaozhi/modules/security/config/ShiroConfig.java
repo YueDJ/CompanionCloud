@@ -23,6 +23,7 @@ import xiaozhi.modules.security.oauth2.Oauth2Filter;
 import xiaozhi.modules.security.oauth2.Oauth2Realm;
 import xiaozhi.modules.security.secret.ServerSecretFilter;
 import xiaozhi.modules.sys.service.SysParamsService;
+import xiaozhi.modules.tenant.service.TenantScopeService;
 
 /**
  * Shiro的配置文件
@@ -52,7 +53,7 @@ public class ShiroConfig {
 
     @Bean("shiroFilter")
     public static ShiroFilterFactoryBean shirFilter(@Lazy WebSecurityManager securityManager,
-            @Lazy SysParamsService sysParamsService) {
+            @Lazy SysParamsService sysParamsService, @Lazy TenantScopeService tenantScopeService) {
         ShiroFilterConfiguration config = new ShiroFilterConfiguration();
         config.setFilterOncePerRequest(true);
 
@@ -62,7 +63,7 @@ public class ShiroConfig {
 
         Map<String, Filter> filters = new HashMap<>();
         // oauth过滤
-        filters.put("oauth2", new Oauth2Filter());
+        filters.put("oauth2", new Oauth2Filter(tenantScopeService));
         // 服务密钥过滤
         filters.put("server", new ServerSecretFilter(sysParamsService));
         shiroFilter.setFilters(filters);
@@ -88,7 +89,7 @@ public class ShiroConfig {
         filterMap.put("/user/login", "anon");
         filterMap.put("/user/refresh", "anon");
         filterMap.put("/user/pub-config", "anon");
-        filterMap.put("/user/register", "anon");
+        filterMap.put("/auth/invitations/**", "anon");
         filterMap.put("/user/retrieve-password", "anon");
         // 将config路径使用server服务过滤器
         filterMap.put("/config/**", "server");
