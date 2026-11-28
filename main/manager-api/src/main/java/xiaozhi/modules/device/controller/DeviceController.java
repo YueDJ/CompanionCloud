@@ -69,6 +69,7 @@ public class DeviceController {
     @PostMapping("/register")
     @Operation(summary = "注册设备")
     public Result<String> registerDevice(@RequestBody DeviceRegisterDTO deviceRegisterDTO) {
+        tenantAccessGuard.requireResourceManager();
         String macAddress = deviceRegisterDTO.getMacAddress();
         if (StringUtils.isBlank(macAddress)) {
             return new Result<String>().error(ErrorCode.MCA_NOT_NULL);
@@ -108,6 +109,7 @@ public class DeviceController {
     @Operation(summary = "设备在线接口")
     @RequiresPermissions("sys:role:normal")
     public Result<String> forwardToMqttGateway(@PathVariable String agentId, @RequestBody String requestBody) {
+        tenantAccessGuard.requireResourceManager();
         try {
             return new Result<String>().ok(deviceService.getDeviceOnlineData(agentId));
         } catch (Exception e) {
@@ -129,6 +131,7 @@ public class DeviceController {
     @Operation(summary = "更新设备信息")
     @RequiresPermissions("sys:role:normal")
     public Result<Void> updateDeviceInfo(@PathVariable String id, @Valid @RequestBody DeviceUpdateDTO deviceUpdateDTO) {
+        tenantAccessGuard.requireResourceManager();
         deviceService.updateDevice(id, deviceUpdateDTO);
         return new Result<Void>();
     }

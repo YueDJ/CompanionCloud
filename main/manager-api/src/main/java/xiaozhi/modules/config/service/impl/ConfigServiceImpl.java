@@ -45,6 +45,8 @@ import xiaozhi.modules.sys.dto.SysParamsDTO;
 import xiaozhi.modules.sys.service.SysParamsService;
 import xiaozhi.modules.timbre.service.TimbreService;
 import xiaozhi.modules.timbre.vo.TimbreDetailsVO;
+import xiaozhi.modules.tenant.dao.TenantDao;
+import xiaozhi.modules.tenant.entity.TenantEntity;
 import xiaozhi.modules.voiceclone.entity.VoiceCloneEntity;
 import xiaozhi.modules.voiceclone.service.VoiceCloneService;
 
@@ -64,6 +66,7 @@ public class ConfigServiceImpl implements ConfigService {
     private final VoiceCloneService cloneVoiceService;
     private final AgentVoicePrintDao agentVoicePrintDao;
     private final CorrectWordFileService correctWordFileService;
+    private final TenantDao tenantDao;
 
     @Override
     public Map<String, Object> getConfig(Boolean isCache) {
@@ -140,6 +143,7 @@ public class ConfigServiceImpl implements ConfigService {
             }
             throw new RenException(ErrorCode.OTA_DEVICE_NOT_FOUND);
         }
+        requireActiveTenant(device);
 
         // 获取智能体信息
         AgentEntity agent = agentService.getAgentById(device.getAgentId());
@@ -265,11 +269,19 @@ public class ConfigServiceImpl implements ConfigService {
         if (device == null) {
             return Collections.emptyList();
         }
+        requireActiveTenant(device);
         List<CorrectWordSimpleVO> items = correctWordFileService.getAllItemsByAgentId(
                 device.getAgentId(), device.getTenantId());
         return items.stream()
                 .map(item -> item.getSourceWord() + "|" + item.getTargetWord())
                 .collect(Collectors.toList());
+    }
+
+    private void requireActiveTenant(DeviceEntity device) {
+        TenantEntity tenant = tenantDao.selectById(device.getTenantId());
+        if (tenant == null || !Integer.valueOf(1).equals(tenant.getStatus())) {
+            throw new RenException(ErrorCode.TENANT_NOT_FOUND);
+        }
     }
 
     /**
