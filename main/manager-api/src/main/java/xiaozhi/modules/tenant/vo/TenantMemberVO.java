@@ -12,5 +12,6 @@ public class TenantMemberVO {
     private String username;
     private String tenantRole;
     private Integer status;
+    private Date joinedAt;
     private Date createDate;
 }

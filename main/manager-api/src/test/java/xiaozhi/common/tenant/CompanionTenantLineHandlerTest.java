@@ -9,6 +9,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import net.sf.jsqlparser.expression.StringValue;
+import xiaozhi.modules.auth.vo.TenantScopeVO;
 
 class CompanionTenantLineHandlerTest {
     private final CompanionTenantLineHandler handler = new CompanionTenantLineHandler();
@@ -42,5 +43,18 @@ class CompanionTenantLineHandlerTest {
         TenantContext.setTenantId("tenant-a");
 
         TenantContext.runAsSystem(() -> assertTrue(handler.ignoreTable("ai_agent")));
+    }
+
+    @Test
+    void platformScopeStillAppliesTenantFilter() {
+        TenantScopeVO scope = new TenantScopeVO();
+        scope.setScopeId("scope-platform");
+        scope.setScopeType(TenantScopeVO.PLATFORM_SCOPE);
+        scope.setTenantId("tenant-a");
+        TenantContext.setScope(scope);
+
+        assertFalse(handler.ignoreTable("ai_agent"));
+        StringValue value = assertInstanceOf(StringValue.class, handler.getTenantId());
+        assertEquals("tenant-a", value.getValue());
     }
 }

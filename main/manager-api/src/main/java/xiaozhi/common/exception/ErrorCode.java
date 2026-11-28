@@ -267,4 +267,14 @@ public interface ErrorCode {
     int TENANT_MEMBER_EXISTS = 10207; // 用户已属于当前租户
     int TENANT_ROLE_INVALID = 10208; // 租户角色不合法
     int TENANT_MEMBER_NOT_FOUND = 10209; // 租户成员不存在
+    int TENANT_SCOPE_REQUIRED = 10210; // 普通空间接口必须使用有效的空间作用域
+    int TENANT_SCOPE_INVALID = 10211; // 空间作用域无效、过期或权限已变更
+    int PLATFORM_ADMIN_REQUIRED = 10212; // 需要有效的平台超级管理员身份
+    int LAST_PLATFORM_ADMIN_PROTECTED = 10213; // 必须保留至少一个有效平台超级管理员
+    int INVITATION_INVALID = 10214; // 邀请不存在、已失效或已被使用
+    int INVITATION_TARGET_MISMATCH = 10215; // 当前账号与邀请目标不匹配
+    int TENANT_OWNER_PROTECTED = 10216; // 空间 owner 不能通过普通成员流程移出
+    int TENANT_OWNER_CONFLICT = 10217; // 空间 owner 权威字段与成员关系不一致
+    int TENANT_LIFECYCLE_CONFLICT = 10218; // 当前空间状态不允许该操作
+    int AUDIT_WRITE_FAILED = 10219; // 审计写入失败，高风险操作已阻止
 }

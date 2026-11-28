@@ -57,6 +57,11 @@ public class SecurityUser {
     }
 
     public static boolean isSuperAdmin() {
-        return Integer.valueOf(1).equals(getUser().getSuperAdmin());
+        return isPlatformAdmin();
+    }
+
+    public static boolean isPlatformAdmin() {
+        return Boolean.TRUE.equals(getUser().getPlatformAdmin())
+                || Integer.valueOf(1).equals(getUser().getSuperAdmin());
     }
 }

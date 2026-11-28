@@ -11,8 +11,12 @@ public class TenantInfoVO {
     private String id;
     private String name;
     private String code;
+    private Long ownerUserId;
     private Integer status;
     private String currentUserRole;
+    private String scopeType;
+    private Boolean platformMode;
+    private Date deleteAfter;
     private Integer maxDevices;
     private Integer maxAgents;
     private Date createDate;
