@@ -984,7 +984,7 @@ mvn -B test -DskipTests=false \
 2026-11-28 实际验收结果：
 
 - 后端：`Tests run: 235, Failures: 0, Errors: 0, Skipped: 0`，`BUILD SUCCESS`；真实连接 MySQL 8.4 和 Redis 7.4。
-- 管理端：契约测试 `13/13`，Vitest `70/70`，生产构建成功；构建仍报告 74 个仓库既有样式导出警告和大资源体积警告。
+- 管理端：契约测试 `15/15`，Vitest `75/75`，生产构建成功；构建仍报告 74 个仓库既有样式导出警告和大资源体积警告。
 - 移动端：快照测试 `20/20`，`vue-tsc --noEmit` 通过，H5 生产构建成功。
 - Liquibase：空库成功执行全部 116 个 changeset，最新为 `202611281300`；`server.allow_user_register` 参数记录为 0。
 - 完整性审计：`scripts/tenant-integrity-audit.sql` 在真实 MySQL 执行成功；异常聚合 query 返回零行，租户资源空归属固定统计全部为 0。
@@ -992,3 +992,13 @@ mvn -B test -DskipTests=false \
 未进行真实环境验证：目标数据库快照迁移、RAGFlow 实际删除、声音供应商删除、对象存储、OTA、WebSocket、MQTT+UDP 和实体设备。上述项目不得视为通过。
 
 不得把缺少 Docker、目标快照、RAGFlow 凭证、OTA 环境或设备时跳过的测试描述为真实环境通过。
+
+### 22.3 双角色导航修复
+
+- 空间 owner 同时具备平台管理员身份时，进入平台控制台只退出 tenant scope，不再清空成员关系上下文。
+- 平台控制台保留空间导航，可通过总览、人格库、空间设置等入口重新获取自己的 `member_scope`。
+- 纯平台管理员没有空间成员关系时，只显示平台管理导航，不显示空间总览、伙伴、人格和空间设置。
+- 平台管理员进入目标空间时仍显示 owner 级空间内容导航，但不显示成员管理。
+- 多空间用户从平台控制台进入人格库等页面时，选择空间后通过受限白名单返回原目标页面。
+
+管理端在 WSL 中验证：契约测试 `15/15`，Vitest `75/75`，生产构建成功。真实 YDJ 账号上下文验证为 `platformAdmin=true` 且包含 owner 空间；纯 `admin` 账号验证为 `platformAdmin=true`、成员关系为空。

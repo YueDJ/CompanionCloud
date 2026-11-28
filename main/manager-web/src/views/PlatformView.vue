@@ -6,9 +6,14 @@
         <h1>全部空间</h1>
         <p>平台身份、空间生命周期与跨空间访问在此集中管理。进入空间后，所有内容请求仍受目标空间 SQL 过滤。</p>
       </div>
-      <el-button type="primary" class="create-button" @click="openCreate">
-        <i class="el-icon-plus"></i> 创建空间
-      </el-button>
+      <div class="header-actions">
+        <el-button v-if="hasMemberships" class="space-return-button" @click="returnToMySpace">
+          <i class="el-icon-back"></i> 返回我的空间
+        </el-button>
+        <el-button type="primary" class="create-button" @click="openCreate">
+          <i class="el-icon-plus"></i> 创建空间
+        </el-button>
+      </div>
     </header>
 
     <section class="metric-grid">
@@ -209,6 +214,9 @@ export default {
     }
   },
   computed: {
+    hasMemberships() {
+      return (this.$store.state.authContext.memberships || []).length > 0
+    },
     metrics() {
       return [
         { label: '有效空间', value: this.overview.activeTenants || 0, hint: '正常提供服务', tone: 'blue' },
@@ -227,6 +235,35 @@ export default {
     this.loadAll()
   },
   methods: {
+    returnToMySpace() {
+      const memberships = this.$store.state.authContext.memberships || []
+      const finish = () => {
+        this.$store.commit('clearTenantContext')
+        if (memberships.length === 0) return
+        if (memberships.length > 1) {
+          this.$router.push('/space-select')
+          return
+        }
+        const membership = memberships[0]
+        Api.auth.selectTenant(membership.tenantId, ({ data }) => {
+          if (data.code !== 0) return
+          this.$store.commit('setTenantScope', data.data)
+          this.$store.commit('setTenant', {
+            id: membership.tenantId,
+            name: membership.tenantName,
+            currentUserRole: membership.role,
+            scopeType: data.data.scopeType,
+            platformMode: false
+          })
+          this.$router.push('/home')
+        })
+      }
+      if (this.$store.state.tenantScope?.scopeId) {
+        Api.auth.logoutScope(finish, finish)
+        return
+      }
+      finish()
+    },
     loadAll() {
       this.loadOverview()
       this.loadTenants()
@@ -380,6 +417,8 @@ export default {
 <style lang="scss" scoped>
 .platform-view { color: #15223c; }
 .platform-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; }
+.header-actions { display: flex; gap: 10px; flex: none; }
+.space-return-button { height: 44px; border-radius: 12px; }
 .kicker { margin: 0 0 8px; color: #2f6bff; font-size: 12px; font-weight: 750; letter-spacing: .12em; }
 h1 { margin: 0; font-size: 34px; letter-spacing: -.06em; }
 .platform-header p:last-child { max-width: 760px; margin: 10px 0 0; color: #7a8699; font-size: 14px; line-height: 1.7; }
@@ -413,5 +452,5 @@ h1 { margin: 0; font-size: 34px; letter-spacing: -.06em; }
 .danger-text { color: #c45151; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .dialog-note { color: #7d899b; font-size: 12px; line-height: 1.7; }
-@media (max-width: 900px) { .metric-grid { grid-template-columns: repeat(2,1fr); } .platform-header,.panel-head { align-items: flex-start; flex-direction: column; } .filters { width: 100%; } .filters .el-input { flex: 1; } }
+@media (max-width: 900px) { .metric-grid { grid-template-columns: repeat(2,1fr); } .platform-header,.panel-head { align-items: flex-start; flex-direction: column; } .header-actions { width: 100%; } .filters { width: 100%; } .filters .el-input { flex: 1; } }
 </style>
