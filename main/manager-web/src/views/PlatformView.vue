@@ -54,10 +54,10 @@
             <el-table-column label="owner" min-width="150">
               <template slot-scope="{ row }">{{ row.ownerUsername || '等待 owner 激活' }}</template>
             </el-table-column>
-            <el-table-column label="成员 / 伙伴" width="110">
+            <el-table-column label="成员 / 人格" width="110">
               <template slot-scope="{ row }">{{ row.memberCount }} / {{ row.agentCount }}</template>
             </el-table-column>
-            <el-table-column label="设备" width="80">
+            <el-table-column label="伙伴" width="80">
               <template slot-scope="{ row }">{{ row.deviceCount }}</template>
             </el-table-column>
             <el-table-column label="状态" width="110">
@@ -143,13 +143,19 @@
     <el-dialog :visible.sync="createVisible" width="520px" title="创建空间并邀请 owner">
       <el-form label-position="top">
         <el-form-item label="空间名称"><el-input v-model="createForm.name" maxlength="100" /></el-form-item>
-        <el-form-item label="owner 用户名"><el-input v-model="createForm.ownerUsername" maxlength="50" /></el-form-item>
+        <el-form-item label="owner 用户名">
+          <UserCandidateSelect
+            v-model="createForm.ownerUsername"
+            not-found-text="未找到该账号，将创建空间并在接受邀请时创建 owner 账号"
+            @selection-change="createCandidate = $event"
+          />
+        </el-form-item>
         <div class="form-grid">
-          <el-form-item label="设备配额"><el-input-number v-model="createForm.maxDevices" :min="1" :max="100000" /></el-form-item>
-          <el-form-item label="伙伴配额"><el-input-number v-model="createForm.maxAgents" :min="1" :max="100000" /></el-form-item>
+          <el-form-item label="伙伴配额"><el-input-number v-model="createForm.maxDevices" :min="1" :max="100000" /></el-form-item>
+          <el-form-item label="人格配额"><el-input-number v-model="createForm.maxAgents" :min="1" :max="100000" /></el-form-item>
         </div>
       </el-form>
-      <p class="dialog-note">owner 必须通过一次性链接设置密码；平台不会模拟 owner 身份。</p>
+      <p class="dialog-note">owner 通过一次性链接接受邀请；已有账号复用登录身份，新账号在接受时创建。平台不会模拟 owner 身份。</p>
       <span slot="footer"><el-button @click="createVisible = false">取消</el-button><el-button type="primary" :loading="submitting" @click="createTenant">创建并生成邀请</el-button></span>
     </el-dialog>
 
@@ -161,8 +167,23 @@
 
     <el-dialog :visible.sync="transferVisible" width="460px" title="转移空间 owner">
       <p class="dialog-note">目标空间：{{ actionTenant && actionTenant.name }}</p>
-      <el-input v-model="transferUsername" placeholder="新 owner 用户名" />
+      <UserCandidateSelect
+        v-model="transferUsername"
+        :allow-new="false"
+        placeholder="搜索并选择已有 owner 账号"
+        @selection-change="transferCandidate = $event"
+      />
       <span slot="footer"><el-button @click="transferVisible = false">取消</el-button><el-button type="primary" :loading="submitting" @click="transferOwner">确认转移</el-button></span>
+    </el-dialog>
+
+    <el-dialog :visible.sync="ownerInviteVisible" width="500px" title="发送 owner 邀请">
+      <p class="dialog-note">目标空间：{{ actionTenant && actionTenant.name }}。邀请链接默认 72 小时有效。</p>
+      <UserCandidateSelect
+        v-model="ownerInviteUsername"
+        not-found-text="未找到该账号，接受邀请时将创建 owner 账号"
+        @selection-change="ownerInviteCandidate = $event"
+      />
+      <span slot="footer"><el-button @click="ownerInviteVisible = false">取消</el-button><el-button type="primary" :loading="submitting" @click="sendOwnerInvite">生成邀请链接</el-button></span>
     </el-dialog>
 
     <el-dialog :visible.sync="adminDialogVisible" width="460px" title="授权平台超级管理员">
@@ -176,19 +197,48 @@
         <el-descriptions-item label="名称">{{ detail.name }}</el-descriptions-item>
         <el-descriptions-item label="空间 ID">{{ detail.id }}</el-descriptions-item>
         <el-descriptions-item label="owner">{{ detail.ownerUsername || '待激活' }}</el-descriptions-item>
-        <el-descriptions-item label="成员 / 伙伴 / 设备">{{ detail.memberCount }} / {{ detail.agentCount }} / {{ detail.deviceCount }}</el-descriptions-item>
-        <el-descriptions-item label="配额">{{ detail.maxAgents }} 伙伴，{{ detail.maxDevices }} 设备</el-descriptions-item>
+        <el-descriptions-item label="成员 / 人格 / 伙伴">{{ detail.memberCount }} / {{ detail.agentCount }} / {{ detail.deviceCount }}</el-descriptions-item>
+        <el-descriptions-item label="伙伴配额">{{ detail.deviceCount }} / {{ detail.maxDevices }}</el-descriptions-item>
+        <el-descriptions-item label="人格配额">{{ detail.agentCount }} / {{ detail.maxAgents }}</el-descriptions-item>
         <el-descriptions-item label="删除任务">{{ detail.deleteJobStatus || '无' }}</el-descriptions-item>
       </el-descriptions>
+      <span slot="footer">
+        <el-button @click="detailVisible = false">关闭</el-button>
+        <el-button type="primary" @click="openQuotaEdit">调整配额</el-button>
+      </span>
+    </el-dialog>
+
+    <el-dialog :visible.sync="quotaVisible" width="500px" title="调整空间配额">
+      <p class="dialog-note">
+        目标空间：{{ quotaForm.name }}。当前已使用 {{ quotaForm.deviceCount }} 个伙伴、
+        {{ quotaForm.agentCount }} 个人格。配额不能低于当前使用量。
+      </p>
+      <el-form label-position="top">
+        <div class="form-grid">
+          <el-form-item label="伙伴配额">
+            <el-input-number v-model="quotaForm.maxDevices" :min="1" :max="100000" />
+          </el-form-item>
+          <el-form-item label="人格配额">
+            <el-input-number v-model="quotaForm.maxAgents" :min="1" :max="100000" />
+          </el-form-item>
+        </div>
+      </el-form>
+      <span slot="footer">
+        <el-button :disabled="submitting" @click="quotaVisible = false">取消</el-button>
+        <el-button type="primary" :loading="submitting" @click="saveQuotas">保存配额</el-button>
+      </span>
     </el-dialog>
   </div>
 </template>
 
 <script>
 import Api from '@/apis/api'
+import UserCandidateSelect from '@/components/UserCandidateSelect.vue'
+import { buildInviteUrl } from '@/utils/inviteLink'
 
 export default {
   name: 'PlatformView',
+  components: { UserCandidateSelect },
   data() {
     return {
       activeTab: 'spaces',
@@ -204,11 +254,18 @@ export default {
       createVisible: false,
       inviteVisible: false,
       transferVisible: false,
+      ownerInviteVisible: false,
+      quotaVisible: false,
       adminDialogVisible: false,
       detailVisible: false,
       createForm: { name: '', ownerUsername: '', maxDevices: 100, maxAgents: 100 },
       invitePath: '',
       transferUsername: '',
+      transferCandidate: null,
+      ownerInviteUsername: '',
+      ownerInviteCandidate: null,
+      createCandidate: null,
+      quotaForm: { id: '', name: '', maxDevices: 100, maxAgents: 100, deviceCount: 0, agentCount: 0 },
       adminUsername: '',
       actionTenant: null,
       detail: null
@@ -222,7 +279,7 @@ export default {
       return [
         { label: '有效空间', value: this.overview.activeTenants || 0, hint: '正常提供服务', tone: 'blue' },
         { label: '空间成员', value: this.overview.totalMembers || 0, hint: '有效成员关系', tone: 'green' },
-        { label: '伙伴资源', value: this.overview.totalAgents || 0, hint: `${this.overview.totalDevices || 0} 台设备`, tone: 'violet' },
+        { label: '人格资源', value: this.overview.totalAgents || 0, hint: `${this.overview.totalDevices || 0} 个伙伴`, tone: 'violet' },
         { label: '删除任务', value: this.overview.runningDeleteJobs || 0, hint: `${this.overview.failedDeleteJobs || 0} 个失败`, tone: 'amber' }
       ]
     }
@@ -312,11 +369,16 @@ export default {
     formatDate(value) { return value ? new Date(value).toLocaleString('zh-CN') : '—' },
     openCreate() {
       this.createForm = { name: '', ownerUsername: '', maxDevices: 100, maxAgents: 100 }
+      this.createCandidate = null
       this.createVisible = true
     },
     createTenant() {
       if (!this.createForm.name.trim() || !this.createForm.ownerUsername.trim()) {
         this.$message.warning('请填写空间名称和 owner 用户名')
+        return
+      }
+      if (this.createCandidate?.blockedByStatus) {
+        this.$message.error('owner 目标账号已停用')
         return
       }
       this.submitting = true
@@ -351,25 +413,94 @@ export default {
         }
       })
     },
+    openQuotaEdit() {
+      if (!this.detail) return
+      this.quotaForm = {
+        id: this.detail.id,
+        name: this.detail.name,
+        maxDevices: this.detail.maxDevices,
+        maxAgents: this.detail.maxAgents,
+        deviceCount: this.detail.deviceCount,
+        agentCount: this.detail.agentCount
+      }
+      this.quotaVisible = true
+    },
+    saveQuotas() {
+      if (this.quotaForm.maxAgents < this.quotaForm.agentCount) {
+        this.$message.warning('人格配额不能低于当前已使用数量')
+        return
+      }
+      if (this.quotaForm.maxDevices < this.quotaForm.deviceCount) {
+        this.$message.warning('伙伴配额不能低于当前已使用数量')
+        return
+      }
+      this.submitting = true
+      Api.platform.updateTenantQuotas(
+        this.quotaForm.id,
+        {
+          maxDevices: this.quotaForm.maxDevices,
+          maxAgents: this.quotaForm.maxAgents
+        },
+        ({ data }) => {
+          this.submitting = false
+          if (data.code !== 0) {
+            this.$message.error(data.msg || '保存配额失败')
+            return
+          }
+          this.detail = data.data
+          this.quotaVisible = false
+          this.$message.success('空间配额已更新')
+          this.loadAll()
+        },
+        (error) => {
+          this.submitting = false
+          this.$message.error(error?.data?.msg || '保存配额失败')
+        }
+      )
+    },
     openTransfer(row) {
       this.actionTenant = row
       this.transferUsername = row.ownerUsername || ''
+      this.transferCandidate = null
       this.transferVisible = true
     },
     inviteOwner(row) {
-      this.$prompt('请输入 owner 用户名，将签发新的 72 小时一次性激活链接。', '重发 owner 邀请', {
-        inputPattern: /^.{1,50}$/,
-        inputErrorMessage: '请输入有效用户名'
-      }).then(({ value }) => {
-        Api.platform.inviteOwner(row.id, value.trim(), ({ data }) => {
-          if (data.code === 0) {
-            this.invitePath = data.data.invitePath
-            this.inviteVisible = true
-          }
-        })
+      this.actionTenant = row
+      this.ownerInviteUsername = ''
+      this.ownerInviteCandidate = null
+      this.ownerInviteVisible = true
+    },
+    sendOwnerInvite() {
+      if (!this.ownerInviteUsername.trim()) {
+        this.$message.warning('请选择或输入 owner 用户名')
+        return
+      }
+      if (this.ownerInviteCandidate?.blockedByStatus) {
+        this.$message.error('owner 目标账号已停用')
+        return
+      }
+      this.submitting = true
+      Api.platform.inviteOwner(this.actionTenant.id, this.ownerInviteUsername.trim(), ({ data }) => {
+        this.submitting = false
+        if (data.code === 0) {
+          this.ownerInviteVisible = false
+          this.invitePath = data.data.invitePath
+          this.inviteVisible = true
+        }
+      }, (err) => {
+        this.submitting = false
+        this.$message.error(err?.data?.msg || '生成邀请失败')
       })
     },
     transferOwner() {
+      if (!this.transferUsername.trim()) {
+        this.$message.warning('请选择新的 owner 账号')
+        return
+      }
+      if (this.transferCandidate && !this.transferCandidate.available) {
+        this.$message.error('只能转移给搜索结果中的有效已有账号')
+        return
+      }
       this.submitting = true
       Api.platform.transferOwner(this.actionTenant.id, this.transferUsername.trim(), ({ data }) => {
         this.submitting = false
@@ -425,10 +556,11 @@ export default {
       Api.platform.restoreAdmin(row.userId, this.afterMutation)
     },
     copyInvite() {
-      const url = new URL(window.location.href)
-      url.hash = this.invitePath
-      url.search = ''
-      const inviteUrl = url.toString()
+      const inviteUrl = buildInviteUrl(
+        this.invitePath,
+        window.location.origin,
+        process.env.VUE_APP_PUBLIC_PATH || '/'
+      )
       if (navigator.clipboard) navigator.clipboard.writeText(inviteUrl)
       this.$message.success('激活链接已复制')
     }

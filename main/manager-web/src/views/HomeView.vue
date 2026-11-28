@@ -68,7 +68,7 @@
             <span><b>创建人格</b><small>设置性格、声音、记忆与能力</small></span>
             <i class="el-icon-arrow-right"></i>
           </button>
-          <button class="quick-item" type="button" @click="$router.push('/members')">
+          <button v-if="canInviteMembers" class="quick-item" type="button" @click="$router.push('/members')">
             <span class="quick-icon warm">◎</span>
             <span><b>邀请空间成员</b><small>与家人或同事一起管理</small></span>
             <i class="el-icon-arrow-right"></i>
@@ -92,7 +92,7 @@
           <b>{{ agents.length }}</b>
           <small>{{ assignedPersonaCount }} 个正在使用</small>
         </article>
-        <article class="metric-card">
+        <article v-if="canViewMemberStats" class="metric-card">
           <span>空间成员</span>
           <b>{{ members.length }}</b>
           <small>{{ tenantRoleLabel }}正在管理这个空间</small>
@@ -244,6 +244,16 @@ export default {
       const labels = { owner: '所有者', admin: '管理员', member: '成员' }
       return labels[this.tenant.currentUserRole] || '成员'
     },
+    canInviteMembers() {
+      return this.$store.state.tenantScope?.scopeType === 'platform_scope' ||
+        (this.$store.state.tenantScope?.scopeType === 'member_scope' &&
+          this.tenant.currentUserRole === 'owner')
+    },
+    canViewMemberStats() {
+      return this.$store.state.tenantScope?.scopeType === 'platform_scope' ||
+        this.tenant.currentUserRole === 'owner' ||
+        this.tenant.currentUserRole === 'admin'
+    },
     activities() {
       const items = this.partners.slice(0, 4).map((partner, index) => ({
         id: `partner-${partner.deviceId}`,
@@ -252,7 +262,7 @@ export default {
         title: `${partner.name}${partner.online ? '当前在线' : '当前离线'}`,
         description: `${partner.personaName} · ${formatRelativeTime(partner.lastConnectedAt)}`
       }))
-      if (this.members.length > 1) {
+      if (this.canViewMemberStats && this.members.length > 1) {
         items.push({
           id: 'members',
           type: 'warm',
@@ -273,10 +283,13 @@ export default {
     personaExcerpt,
     async loadData() {
       this.loading = true
+      const membersRequest = this.canViewMemberStats
+        ? requestMembers()
+        : Promise.resolve([])
       const [partners, agents, members] = await Promise.all([
         loadPartners(),
         requestAgents(),
-        requestMembers()
+        membersRequest
       ])
       this.partners = partners
       this.agents = agents
@@ -576,7 +589,7 @@ export default {
 .metric-grid {
   margin-top: 15px;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 13px;
 }
 

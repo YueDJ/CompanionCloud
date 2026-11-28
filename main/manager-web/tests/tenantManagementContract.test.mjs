@@ -49,10 +49,14 @@ test('pure platform administrators are routed to platform from empty membership 
 
 test('owner invitations use hash routing and existing accounts accept with the current login', () => {
   const platform = read('src/views/PlatformView.vue')
+  const members = read('src/views/MembersView.vue')
   const invitation = read('src/views/InvitationAcceptView.vue')
 
-  assert.match(platform, /url\.hash\s*=\s*this\.invitePath/)
-  assert.match(platform, /writeText\(inviteUrl\)/)
+  assert.match(platform, /buildInviteUrl\([\s\S]*window\.location\.origin/)
+  assert.match(members, /buildInviteUrl\([\s\S]*window\.location\.origin/)
+  assert.match(platform, /VUE_APP_PUBLIC_PATH \|\| '\/'/)
+  assert.match(members, /VUE_APP_PUBLIC_PATH \|\| '\/'/)
+  assert.doesNotMatch(members, /window\.location\.origin.*invitePath/)
   assert.match(invitation, /loggedInAsTarget/)
   assert.match(invitation, /使用当前账号接受邀请/)
   assert.match(invitation, /pendingInvitationPath/)
@@ -65,4 +69,102 @@ test('platform delete review exposes both approval and rejection', () => {
   assert.match(platform, /驳回删除申请/)
   assert.match(platform, /command === 'reject'/)
   assert.match(api, /delete\/reject/)
+})
+
+test('candidate search is remote, debounced and server-scoped', () => {
+  const component = read('src/components/UserCandidateSelect.vue')
+  const auth = read('src/apis/module/auth.js')
+
+  assert.match(auth, /auth\/user-candidates/)
+  assert.match(component, /setTimeout\(\(\) => this\.search\(keyword, requestId\), 280\)/)
+  assert.match(component, /requestId !== this\.requestId/)
+  assert.doesNotMatch(component, /tenantId|scope:\s*['"]SYSTEM/)
+})
+
+test('owner and member forms reuse candidate search and block existing members', () => {
+  const platform = read('src/views/PlatformView.vue')
+  const members = read('src/views/MembersView.vue')
+
+  assert.match(platform, /<UserCandidateSelect[\s\S]*createForm\.ownerUsername/)
+  assert.match(platform, /<UserCandidateSelect[\s\S]*transferUsername/)
+  assert.match(members, /<UserCandidateSelect/)
+  assert.match(members, /block-existing-member/)
+  assert.match(members, /platform_scope/)
+})
+
+test('pending and expired invitations can be regenerated', () => {
+  const api = read('src/apis/module/tenant.js')
+  const members = read('src/views/MembersView.vue')
+
+  assert.match(api, /resendInvitation\(inviteId/)
+  assert.match(api, /members\/invitations\/\$\{inviteId\}\/resend/)
+  assert.match(members, /row\.status !== 'accepted' && row\.role !== 'owner'/)
+  assert.match(members, /resendInvite\(row\)/)
+  assert.match(members, /旧链接已失效/)
+  assert.match(members, /buildInviteUrl\(/)
+})
+
+test('new invitation accounts have a read-only target username', () => {
+  const invitation = read('src/views/InvitationAcceptView.vue')
+
+  assert.match(invitation, /<el-input :value="info\.target" disabled \/>/)
+  assert.doesNotMatch(invitation, /v-model="form\.username"/)
+})
+
+test('ordinary members do not see space member statistics', () => {
+  const shell = read('src/components/AppShell.vue')
+  const home = read('src/views/HomeView.vue')
+  const settings = read('src/views/SpaceSettingsView.vue')
+
+  assert.match(shell, /v-if="showMemberStats"/)
+  assert.match(shell, /currentUserRole === 'owner'/)
+  assert.match(shell, /currentUserRole === 'admin'/)
+  assert.match(home, /v-if="canViewMemberStats"/)
+  assert.match(settings, /if \(this\.canViewMemberStats\)/)
+  assert.match(settings, /class="settings-grid" :class="\{ 'with-members': canViewMemberStats \}"/)
+})
+
+test('space settings and sidebar remove implementation-only display details', () => {
+  const shell = read('src/components/AppShell.vue')
+  const settings = read('src/views/SpaceSettingsView.vue')
+
+  assert.doesNotMatch(settings, /空间编码/)
+  assert.doesNotMatch(settings, /空间边界/)
+  assert.doesNotMatch(shell, /空间服务正常/)
+  assert.doesNotMatch(shell, /基于 xiaozhi-esp32-server 构建/)
+  assert.match(settings, /如需修改空间名称，请联系平台管理员/)
+  assert.doesNotMatch(settings, /<el-input :value="tenant\.name/)
+  assert.match(shell, /grid-template-columns: 224px minmax\(0, 1fr\)/)
+  assert.match(shell, /grid-template-columns: 18px minmax\(0, 1fr\) auto/)
+  assert.match(shell, /justify-items: start/)
+  assert.match(shell, /\.nav-item span \{[\s\S]*text-align: left/)
+  assert.match(shell, /\.brand-button \{[\s\S]*width: 100%;[\s\S]*padding: 0;/)
+  assert.match(shell, /\.brand-name \{[\s\S]*flex: 1;[\s\S]*text-align: left;/)
+  assert.doesNotMatch(
+    shell.match(/\.brand-name\s*\{([^}]*)\}/)?.[1] || '',
+    /text-overflow:\s*ellipsis/
+  )
+  assert.match(shell, /\.app-nav \{[\s\S]*width: 100%;[\s\S]*padding: 0;/)
+  assert.match(shell, /this\.navigate\('\/home'\)/)
+})
+
+test('platform quota terminology and adjustment follow companion and persona concepts', () => {
+  const platform = read('src/views/PlatformView.vue')
+  const api = read('src/apis/module/platform.js')
+
+  assert.match(platform, /label="伙伴配额"><el-input-number v-model="createForm\.maxDevices"/)
+  assert.match(platform, /label="人格配额"><el-input-number v-model="createForm\.maxAgents"/)
+  assert.match(platform, /label="成员 \/ 人格"/)
+  assert.match(platform, /label="伙伴" width="80"/)
+  assert.ok(
+    platform.indexOf('伙伴配额">') < platform.indexOf('人格配额">'),
+    '伙伴配额必须显示在人格配额之前'
+  )
+  assert.match(platform, /伙伴配额.*detail\.deviceCount.*detail\.maxDevices/s)
+  assert.match(platform, /伙伴配额.*detail\.deviceCount[\s\S]*人格配额.*detail\.agentCount/s)
+  assert.match(platform, /当前已使用 \{\{ quotaForm\.deviceCount \}\} 个伙伴、[\s\S]*\{\{ quotaForm\.agentCount \}\} 个人格/)
+  assert.match(platform, /@click="openQuotaEdit"/)
+  assert.match(platform, /saveQuotas\(\)/)
+  assert.match(api, /updateTenantQuotas/)
+  assert.match(api, /tenants\/\$\{tenantId\}\/quotas/)
 })

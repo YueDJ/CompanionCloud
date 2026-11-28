@@ -13,7 +13,10 @@
         <span class="space-avatar">{{ spaceInitial }}</span>
         <span class="space-copy">
           <b>{{ tenantName }}</b>
-          <small>{{ roleLabel }} · {{ memberCount }} 位成员</small>
+          <small>
+            {{ roleLabel }}
+            <template v-if="showMemberStats"> · {{ memberCount }} 位成员</template>
+          </small>
         </span>
         <i class="el-icon-arrow-right"></i>
       </button>
@@ -66,18 +69,6 @@
         </section>
       </nav>
 
-      <div class="sidebar-footer">
-        <div class="health-card">
-          <span class="health-dot"></span>
-          <div>
-            <b>空间服务正常</b>
-            <small>伙伴与人格服务运行中</small>
-          </div>
-        </div>
-        <button class="attribution" type="button" @click="navigate('/about')">
-          基于 xiaozhi-esp32-server 构建 · MIT
-        </button>
-      </div>
     </aside>
     <button
       v-if="mobileNavOpen"
@@ -235,6 +226,11 @@ export default {
     memberCount() {
       return this.tenant.memberCount || 0
     },
+    showMemberStats() {
+      return this.platformMode ||
+        this.tenant.currentUserRole === 'owner' ||
+        this.tenant.currentUserRole === 'admin'
+    },
     roleLabel() {
       if (this.platformMode) return '平台超级管理员'
       if (this.$route.name === 'platform' && this.isPlatformAdmin) return '平台超级管理员'
@@ -313,14 +309,16 @@ export default {
           this.$store.commit('setTenant', data.data)
         }
       })
-      Api.tenant.getMembers(({ data }) => {
-        if (data.code === 0 && Array.isArray(data.data)) {
-          this.$store.commit('setTenant', {
-            ...this.tenant,
-            memberCount: data.data.length
-          })
-        }
-      })
+      if (this.showMemberStats) {
+        Api.tenant.getMembers(({ data }) => {
+          if (data.code === 0 && Array.isArray(data.data)) {
+            this.$store.commit('setTenant', {
+              ...this.tenant,
+              memberCount: data.data.length
+            })
+          }
+        })
+      }
       Api.device.getAllPartners(({ data }) => {
         if (data.code === 0 && Array.isArray(data.data)) {
           this.partnerCount = data.data.length
@@ -341,11 +339,11 @@ export default {
         return
       }
       if (!this.tenantScope || !this.tenantScope.scopeId) {
-        this.enterMemberSpace('/space-settings')
+        this.enterMemberSpace('/home')
         return
       }
       if (!this.hasMultipleSpaces) {
-        this.navigate('/space-settings')
+        this.navigate('/home')
         return
       }
       Api.auth.logoutScope(() => {
@@ -444,7 +442,7 @@ export default {
   min-height: 100vh;
   box-sizing: border-box;
   display: grid;
-  grid-template-columns: 264px minmax(0, 1fr);
+  grid-template-columns: 224px minmax(0, 1fr);
   background: #f4f7fb;
   color: #15223c;
 }
@@ -453,9 +451,9 @@ export default {
   position: fixed;
   inset: 0 auto 0 0;
   z-index: 2100;
-  width: 264px;
+  width: 224px;
   box-sizing: border-box;
-  padding: 24px 18px 18px;
+  padding: 22px 16px 16px;
   display: flex;
   flex-direction: column;
   overflow-y: auto;
@@ -511,32 +509,40 @@ export default {
 .space-switcher,
 .nav-item,
 .icon-button,
-.user-button,
-.attribution {
+.user-button {
   border: 0;
   font: inherit;
   cursor: pointer;
 }
 
 .brand-button {
+  width: 100%;
   height: 42px;
-  padding: 0 8px;
+  padding: 0;
   display: flex;
   align-items: center;
-  gap: 11px;
+  justify-content: flex-start;
+  gap: 9px;
   background: transparent;
   color: #15223c;
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 750;
-  letter-spacing: -.03em;
+  letter-spacing: -.04em;
+}
+
+.brand-name {
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+  white-space: nowrap;
 }
 
 .brand-mark {
   position: relative;
-  width: 37px;
-  height: 37px;
+  width: 34px;
+  height: 34px;
   flex: none;
-  border-radius: 13px;
+  border-radius: 12px;
   background: #14213d;
 }
 
@@ -548,17 +554,17 @@ export default {
 }
 
 .brand-mark::before {
-  left: 13px;
-  top: 13px;
-  width: 11px;
-  height: 11px;
+  left: 12px;
+  top: 12px;
+  width: 10px;
+  height: 10px;
   background: #38c7a3;
   box-shadow: 0 0 0 5px rgba(56, 199, 163, .16);
 }
 
 .brand-mark::after {
-  left: 23px;
-  top: 18px;
+  left: 21px;
+  top: 17px;
   width: 4px;
   height: 4px;
   background: #ff9b72;
@@ -618,12 +624,17 @@ export default {
   font-size: 12px;
 }
 
+.app-nav {
+  width: 100%;
+  padding: 0;
+}
+
 .nav-group {
   margin-bottom: 21px;
 }
 
 .nav-group > p {
-  margin: 0 10px 8px;
+  margin: 0 0 8px 41px;
   color: #9da6b5;
   font-size: 12px;
   font-weight: 700;
@@ -635,9 +646,11 @@ export default {
   height: 42px;
   margin-bottom: 3px;
   padding: 0 12px;
-  display: flex;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  column-gap: 11px;
   align-items: center;
-  gap: 11px;
+  justify-items: start;
   color: #667287;
   background: transparent;
   border-radius: 12px;
@@ -660,69 +673,26 @@ export default {
 .nav-item i {
   width: 18px;
   font-size: 17px;
+  text-align: center;
 }
 
 .nav-item span {
+  width: 100%;
+  min-width: 0;
+  text-align: left;
   white-space: nowrap;
 }
 
 .nav-item em {
   min-width: 22px;
-  margin-left: auto;
   padding: 3px 6px;
+  justify-self: end;
   color: #7c8697;
   background: #edf1f7;
   border-radius: 7px;
   font-size: 12px;
   font-style: normal;
   text-align: center;
-}
-
-.sidebar-footer {
-  margin-top: auto;
-  padding-top: 18px;
-}
-
-.health-card {
-  padding: 13px;
-  display: flex;
-  gap: 10px;
-  border-radius: 14px;
-  background: linear-gradient(145deg, #eef8f5, #edf3ff);
-}
-
-.health-dot {
-  width: 8px;
-  height: 8px;
-  margin-top: 4px;
-  flex: none;
-  border-radius: 50%;
-  background: #38c7a3;
-  box-shadow: 0 0 0 4px rgba(56, 199, 163, .12);
-}
-
-.health-card b {
-  display: block;
-  color: #31435d;
-  font-size: 12px;
-}
-
-.health-card small {
-  display: block;
-  margin-top: 4px;
-  color: #7f8b9d;
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.attribution {
-  width: 100%;
-  margin-top: 12px;
-  padding: 4px 2px;
-  color: #a1a9b6;
-  background: transparent;
-  font-size: 12px;
-  text-align: left;
 }
 
 .app-main {
@@ -950,11 +920,11 @@ export default {
 
 @media (max-width: 1100px) {
   .app-shell {
-    grid-template-columns: 232px minmax(0, 1fr);
+    grid-template-columns: 208px minmax(0, 1fr);
   }
 
   .app-sidebar {
-    width: 232px;
+    width: 208px;
   }
 
   .global-search {
