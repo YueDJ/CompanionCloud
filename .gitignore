@@ -78,6 +78,7 @@ docs/_build/
 # PyBuilder
 .pybuilder/
 target/
+.tools/
 *.pid
 
 # Jupyter Notebook

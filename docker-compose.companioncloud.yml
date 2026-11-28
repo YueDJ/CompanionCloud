@@ -22,6 +22,7 @@ services:
       SPRING_DATA_REDIS_HOST: companioncloud-redis
       SPRING_DATA_REDIS_PASSWORD: ""
       SPRING_DATA_REDIS_PORT: 6379
+      COMPANION_STORAGE_UPLOAD_ROOT: /uploadfile
     volumes:
       - ./uploadfile:/uploadfile
       - companioncloud-app-data:/app/data
