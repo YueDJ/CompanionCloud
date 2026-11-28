@@ -43,6 +43,18 @@ renren:
     enabled: true
     exclude-urls:
 
+companion:
+  tenant:
+    scope-minutes: 45
+    delete-cooling-days: 7
+  delete:
+    max-retries: 5
+    retry-delay-minutes: 5
+  bootstrap:
+    enabled: false
+  storage:
+    upload-root: uploadfile
+
 #mybatis
 mybatis-plus:
   mapper-locations: classpath*:/mapper/**/*.xml
