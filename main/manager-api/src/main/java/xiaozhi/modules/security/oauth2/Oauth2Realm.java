@@ -26,10 +26,10 @@ import xiaozhi.common.utils.ConvertUtils;
 import xiaozhi.common.utils.MessageUtils;
 import xiaozhi.modules.security.entity.SysUserTokenEntity;
 import xiaozhi.modules.security.service.ShiroService;
+import xiaozhi.modules.platform.dao.PlatformAdminDao;
+import xiaozhi.modules.platform.entity.PlatformAdminEntity;
 import xiaozhi.modules.sys.entity.SysUserEntity;
-import xiaozhi.modules.sys.enums.SuperAdminEnum;
-import xiaozhi.modules.tenant.dao.TenantDao;
-import xiaozhi.modules.tenant.entity.TenantEntity;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 
 /**
  * 认证
@@ -43,7 +43,7 @@ public class Oauth2Realm extends AuthorizingRealm {
     private ShiroService shiroService;
     @Lazy
     @Resource
-    private TenantDao tenantDao;
+    private PlatformAdminDao platformAdminDao;
 
     private static final Logger logger = LoggerFactory.getLogger(Oauth2Realm.class);
 
@@ -62,8 +62,9 @@ public class Oauth2Realm extends AuthorizingRealm {
         // 用户权限列表
         Set<String> permsSet = new HashSet<>();
 
-        if (user.getSuperAdmin() == SuperAdminEnum.YES.value()) {
+        if (Boolean.TRUE.equals(user.getPlatformAdmin())) {
             permsSet.add("sys:role:superAdmin");
+            permsSet.add("sys:platform:admin");
             permsSet.add("sys:role:normal");
         } else {
             permsSet.add("sys:role:normal");
@@ -93,6 +94,14 @@ public class Oauth2Realm extends AuthorizingRealm {
 
         // 转换成UserDetail对象
         UserDetail userDetail = ConvertUtils.sourceToTarget(userEntity, UserDetail.class);
+        boolean platformAdmin = platformAdminDao.selectCount(
+                new LambdaQueryWrapper<PlatformAdminEntity>()
+                        .eq(PlatformAdminEntity::getUserId, userEntity.getId())
+                        .eq(PlatformAdminEntity::getStatus, PlatformAdminEntity.ACTIVE)) > 0;
+        userDetail.setPlatformAdmin(platformAdmin);
+        // Compatibility projection for older clients and annotations. Authorization reads the
+        // independent sys_platform_admin record above.
+        userDetail.setSuperAdmin(platformAdmin ? 1 : 0);
 
         userDetail.setToken(accessToken);
 
@@ -104,16 +113,6 @@ public class Oauth2Realm extends AuthorizingRealm {
 
         if (userDetail.getStatus() == 0) {
             throw new LockedAccountException(MessageUtils.getMessage(ErrorCode.ACCOUNT_LOCK));
-        }
-
-        if (userDetail.getSuperAdmin() != SuperAdminEnum.YES.value()) {
-            if (userDetail.getTenantId() == null || userDetail.getTenantId().isBlank()) {
-                throw new LockedAccountException(MessageUtils.getMessage(ErrorCode.TENANT_NOT_ASSIGNED));
-            }
-            TenantEntity tenant = tenantDao.selectById(userDetail.getTenantId());
-            if (tenant == null || !Integer.valueOf(1).equals(tenant.getStatus())) {
-                throw new LockedAccountException(MessageUtils.getMessage(ErrorCode.TENANT_NOT_FOUND));
-            }
         }
 
         SimpleAuthenticationInfo info = new SimpleAuthenticationInfo(userDetail, accessToken, getName());

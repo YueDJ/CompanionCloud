@@ -16,6 +16,7 @@ public class TenantEntity {
     private String id;
     private String name;
     private String code;
+    private Long ownerUserId;
     private Integer status;
     private Integer maxDevices;
     private Integer maxAgents;
@@ -23,4 +24,10 @@ public class TenantEntity {
     private Date createDate;
     private String updater;
     private Date updateDate;
+    private Date deleteRequestedAt;
+    private Long deleteRequestedBy;
+    private Date deleteApprovedAt;
+    private Long deleteApprovedBy;
+    private Date deleteAfter;
+    private Date deleteCompletedAt;
 }

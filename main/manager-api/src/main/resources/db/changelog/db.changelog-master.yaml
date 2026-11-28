@@ -796,9 +796,23 @@ databaseChangeLog:
             encoding: utf8
             path: classpath:db/changelog/202611181622.sql
   - changeSet:
+      id: 202611281150
+      author: CompanionCloud
+      changes:
+        - sqlFile:
+            encoding: utf8
+            path: classpath:db/changelog/202611281150.sql
+  - changeSet:
       id: 202611281200
       author: CompanionCloud
       changes:
         - sqlFile:
             encoding: utf8
             path: classpath:db/changelog/202611281200.sql
+  - changeSet:
+      id: 202611281300
+      author: CompanionCloud
+      changes:
+        - sqlFile:
+            encoding: utf8
+            path: classpath:db/changelog/202611281300.sql

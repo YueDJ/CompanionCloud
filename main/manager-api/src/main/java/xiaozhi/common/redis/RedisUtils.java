@@ -2,13 +2,18 @@ package xiaozhi.common.redis;
 
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.HashOperations;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.Cursor;
+import org.springframework.data.redis.core.ScanOptions;
+import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Component;
 
@@ -92,6 +97,23 @@ public class RedisUtils {
 
     public void delete(Collection<String> keys) {
         redisTemplate.delete(keys);
+    }
+
+    /**
+     * Scan keys in batches. Unlike KEYS, this does not block the Redis event loop.
+     */
+    public Set<String> scan(String pattern) {
+        Set<String> result = new HashSet<>();
+        redisTemplate.execute((RedisCallback<Void>) connection -> {
+            ScanOptions options = ScanOptions.scanOptions().match(pattern).count(500).build();
+            try (Cursor<byte[]> cursor = connection.keyCommands().scan(options)) {
+                while (cursor.hasNext()) {
+                    result.add(new String(cursor.next(), java.nio.charset.StandardCharsets.UTF_8));
+                }
+            }
+            return null;
+        });
+        return result;
     }
 
     public Object hGet(String key, String field) {

@@ -114,7 +114,6 @@ public interface Constant {
     /**
      * 是否允许用户注册
      */
-    String SERVER_ALLOW_USER_REGISTER = "server.allow_user_register";
 
     /**
      * 下发六位验证码时显示的控制面板地址

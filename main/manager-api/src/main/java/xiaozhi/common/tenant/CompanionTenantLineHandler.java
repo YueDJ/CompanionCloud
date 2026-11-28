@@ -11,7 +11,6 @@ import net.sf.jsqlparser.expression.Expression;
 import net.sf.jsqlparser.expression.StringValue;
 import xiaozhi.common.exception.ErrorCode;
 import xiaozhi.common.exception.RenException;
-import xiaozhi.modules.security.user.SecurityUser;
 
 /**
  * 仅对业务数据表自动注入 tenant_id。平台目录、系统表和显式系统作用域不会被过滤。
@@ -50,7 +49,7 @@ public class CompanionTenantLineHandler implements TenantLineHandler {
 
     @Override
     public boolean ignoreTable(String tableName) {
-        if (TenantContext.isSystemScope() || SecurityUser.isSuperAdmin()) {
+        if (TenantContext.isSystemScope()) {
             return true;
         }
         return tableName == null
