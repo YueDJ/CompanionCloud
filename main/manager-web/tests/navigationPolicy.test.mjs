@@ -30,7 +30,7 @@ describe('navigation policy', () => {
     expect(capabilities.showPlatformManagement).toBe(true)
   })
 
-  it('shows owner-level space controls while a platform administrator enters a target space', () => {
+  it('shows member management while a platform administrator enters a target space', () => {
     const capabilities = getNavigationCapabilities({
       platformAdmin: true,
       platformMode: true,
@@ -39,8 +39,22 @@ describe('navigation policy', () => {
     })
 
     expect(capabilities.showSpaceNavigation).toBe(true)
-    expect(capabilities.showMemberManagement).toBe(false)
+    expect(capabilities.showMemberManagement).toBe(true)
     expect(capabilities.showSpaceSettings).toBe(true)
+  })
+
+  it('shows read-only member navigation to admins but not ordinary members', () => {
+    const admin = getNavigationCapabilities({
+      memberships: [{ tenantId: 'tenant-a', role: 'admin' }],
+      tenantRole: 'admin'
+    })
+    const member = getNavigationCapabilities({
+      memberships: [{ tenantId: 'tenant-a', role: 'member' }],
+      tenantRole: 'member'
+    })
+
+    expect(admin.showMemberManagement).toBe(true)
+    expect(member.showMemberManagement).toBe(false)
   })
 
   it('routes a platform-only user back to platform instead of the no-space page', () => {

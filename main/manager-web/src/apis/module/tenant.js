@@ -72,6 +72,24 @@ export default {
       .send()
   },
 
+  resendInvitation(inviteId, callback, failCallback) {
+    RequestService.sendRequest()
+      .url(`${getServiceUrl()}/tenant/members/invitations/${inviteId}/resend`)
+      .method('POST')
+      .success((res) => {
+        RequestService.clearRequestTime()
+        callback(res)
+      })
+      .fail((err) => {
+        RequestService.clearRequestTime()
+        if (failCallback) failCallback(err)
+      })
+      .networkFail(() => {
+        RequestService.reAjaxFun(() => this.resendInvitation(inviteId, callback, failCallback))
+      })
+      .send()
+  },
+
   revokeInvitation(inviteId, callback, failCallback) {
     RequestService.sendRequest()
       .url(`${getServiceUrl()}/tenant/members/invitations/${inviteId}`)

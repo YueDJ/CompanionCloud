@@ -6,11 +6,19 @@
         <h1>成员与权限</h1>
         <p>成员可以访问同一个空间中的伙伴与共享资源，具体操作由权限决定。</p>
       </div>
-      <el-button v-if="canManageMembers" type="primary" class="primary-action" @click="inviteVisible = true">
+      <el-button v-if="canManageMembers" type="primary" class="primary-action" @click="openInvite">
         <i class="el-icon-plus"></i>
         邀请成员
       </el-button>
     </header>
+
+    <div v-if="platformMode" class="platform-note">
+      <i class="el-icon-s-platform"></i>
+      <div>
+        <b>平台管理模式</b>
+        <span>当前操作记录到平台审计。owner 只能通过平台 owner 转移流程变更。</span>
+      </div>
+    </div>
 
     <section class="permission-grid">
       <article>
@@ -101,9 +109,14 @@
         <el-table-column label="过期时间" min-width="170">
           <template slot-scope="{ row }">{{ formatDate(row.expiresAt) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="90">
+        <el-table-column label="操作" width="180">
           <template slot-scope="{ row }">
             <el-button v-if="row.status === 'pending'" type="text" class="remove-button" @click="revokeInvite(row)">撤销</el-button>
+            <el-button
+              v-if="row.status !== 'accepted' && row.role !== 'owner'"
+              type="text"
+              @click="resendInvite(row)"
+            >重新生成</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -121,7 +134,12 @@
       <p class="dialog-copy">生成绑定当前空间和角色的一次性激活链接，通过安全渠道发送给被邀请人。</p>
 
       <label class="field-label">用户名</label>
-      <el-input v-model="form.username" maxlength="50" placeholder="请输入成员用户名" />
+      <UserCandidateSelect
+        v-model="form.username"
+        :block-existing-member="true"
+        not-found-text="当前空间未找到该成员，将为该用户名生成邀请"
+        @selection-change="inviteCandidate = $event"
+      />
       <label class="field-label">权限</label>
       <el-radio-group v-model="form.role">
         <el-radio label="admin">管理员</el-radio>
@@ -144,16 +162,33 @@
         <el-button type="primary" :loading="submitting" @click="inviteMember">生成邀请链接</el-button>
       </footer>
     </el-dialog>
+
+    <el-dialog
+      :visible.sync="resendLinkVisible"
+      width="560px"
+      title="邀请链接已重新生成"
+    >
+      <p class="dialog-copy">旧链接已失效。请通过安全渠道将新链接发送给 {{ resendInviteTarget }}。</p>
+      <el-input :value="resendInvitePath" readonly>
+        <el-button slot="append" @click="copyResendInvite">复制</el-button>
+      </el-input>
+      <footer slot="footer">
+        <el-button type="primary" @click="resendLinkVisible = false">完成</el-button>
+      </footer>
+    </el-dialog>
   </div>
 </template>
 
 <script>
 import { mapState } from 'vuex'
 import Api from '@/apis/api'
+import UserCandidateSelect from '@/components/UserCandidateSelect.vue'
 import { requestMembers } from '@/utils/partners'
+import { buildInviteUrl } from '@/utils/inviteLink'
 
 export default {
   name: 'MembersView',
+  components: { UserCandidateSelect },
   data() {
     return {
       loading: true,
@@ -163,6 +198,10 @@ export default {
       inviteVisible: false,
       submitting: false,
       invitePath: '',
+      inviteCandidate: null,
+      resendLinkVisible: false,
+      resendInvitePath: '',
+      resendInviteTarget: '',
       form: {
         username: '',
         role: 'member'
@@ -177,9 +216,13 @@ export default {
     tenantName() {
       return this.tenant.name || '我的陪伴空间'
     },
+    platformMode() {
+      return this.$store.state.tenantScope?.scopeType === 'platform_scope'
+    },
     canManageMembers() {
-      return this.$store.state.tenantScope?.scopeType === 'member_scope' &&
-        this.tenant.currentUserRole === 'owner'
+      return this.platformMode ||
+        (this.$store.state.tenantScope?.scopeType === 'member_scope' &&
+          this.tenant.currentUserRole === 'owner')
     },
     filteredMembers() {
       const keyword = this.keyword.trim().toLowerCase()
@@ -215,9 +258,23 @@ export default {
       if (!value) return '未知时间'
       return new Date(value).toLocaleDateString('zh-CN')
     },
+    openInvite() {
+      this.form = { username: '', role: 'member' }
+      this.inviteCandidate = null
+      this.invitePath = ''
+      this.inviteVisible = true
+    },
     inviteMember() {
       if (!this.form.username.trim()) {
         this.$message.warning('请输入成员用户名。')
+        return
+      }
+      if (this.inviteCandidate?.blockedByStatus) {
+        this.$message.error('该账号已停用，不能邀请加入空间。')
+        return
+      }
+      if (this.inviteCandidate?.blockedByMember) {
+        this.$message.warning('该用户已是当前空间成员，不能重复邀请。')
         return
       }
       this.submitting = true
@@ -232,8 +289,13 @@ export default {
           this.submitting = false
           if (data.code === 0) {
             this.$message.success('邀请已生成。')
-            this.invitePath = `${window.location.origin}${data.data.invitePath}`
+            this.invitePath = buildInviteUrl(
+              data.data.invitePath,
+              window.location.origin,
+              process.env.VUE_APP_PUBLIC_PATH || '/'
+            )
             this.form = { username: '', role: 'member' }
+            this.inviteCandidate = null
             this.loadInvitations()
           } else {
             this.$message.error(data.msg || '创建邀请失败')
@@ -247,6 +309,37 @@ export default {
     },
     copyInvite() {
       if (navigator.clipboard) navigator.clipboard.writeText(this.invitePath)
+      this.$message.success('邀请链接已复制')
+    },
+    resendInvite(invite) {
+      this.$confirm(
+        `重新生成 ${invite.target} 的邀请链接？原链接会立即失效。`,
+        '重新生成邀请',
+        { type: 'warning', confirmButtonText: '重新生成' }
+      ).then(() => {
+        this.submitting = true
+        Api.tenant.resendInvitation(invite.id, ({ data }) => {
+          this.submitting = false
+          if (data.code !== 0) {
+            this.$message.error(data.msg || '重新生成邀请失败')
+            return
+          }
+          this.resendInviteTarget = invite.target
+          this.resendInvitePath = buildInviteUrl(
+            data.data.invitePath,
+            window.location.origin,
+            process.env.VUE_APP_PUBLIC_PATH || '/'
+          )
+          this.resendLinkVisible = true
+          this.loadInvitations()
+        }, (error) => {
+          this.submitting = false
+          this.$message.error(error?.data?.msg || '重新生成邀请失败')
+        })
+      })
+    },
+    copyResendInvite() {
+      if (navigator.clipboard) navigator.clipboard.writeText(this.resendInvitePath)
       this.$message.success('邀请链接已复制')
     },
     revokeInvite(invite) {
@@ -310,6 +403,38 @@ export default {
   margin: 9px 0 0;
   color: #7b8697;
   font-size: 14px;
+}
+
+.platform-note {
+  margin-top: 18px;
+  padding: 13px 15px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  border: 1px solid #dbe5ff;
+  border-radius: 13px;
+  color: #36547e;
+  background: #f2f6ff;
+}
+
+.platform-note > i {
+  color: #2f6bff;
+  font-size: 18px;
+}
+
+.platform-note b,
+.platform-note span {
+  display: block;
+}
+
+.platform-note b {
+  font-size: 13px;
+}
+
+.platform-note span {
+  margin-top: 3px;
+  color: #71829b;
+  font-size: 11px;
 }
 
 .primary-action {
