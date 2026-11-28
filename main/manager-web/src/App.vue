@@ -1,16 +1,19 @@
 <template>
   <div id="app">
-    <router-view />
+    <app-shell v-if="authenticatedPage">
+      <router-view />
+    </app-shell>
+    <router-view v-else />
     <cache-viewer v-if="isCDNEnabled" :visible.sync="showCacheViewer" />
   </div>
 </template>
 
 <style lang="scss">
 #app {
-  font-family: Avenir, Helvetica, Arial, sans-serif;
+  font-family: "Segoe UI Variable", "Microsoft YaHei UI", "PingFang SC", sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  text-align: center;
+  text-align: left;
   color: #2c3e50;
 }
 
@@ -46,12 +49,21 @@ nav {
 </style>
 <script>
 import CacheViewer from '@/components/CacheViewer.vue';
+import AppShell from '@/components/AppShell.vue';
 import { logCacheStatus } from '@/utils/cacheViewer';
 
 export default {
   name: 'App',
   components: {
-    CacheViewer
+    CacheViewer,
+    AppShell
+  },
+  computed: {
+    authenticatedPage() {
+      const publicPaths = ['/', '/login', '/register', '/retrieve-password']
+      return !publicPaths.includes(this.$route.path) &&
+        !(this.$route.meta && this.$route.meta.public)
+    }
   },
   data() {
     return {

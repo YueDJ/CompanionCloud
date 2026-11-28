@@ -29,6 +29,7 @@ import xiaozhi.modules.device.entity.DeviceAddressBookEntity;
 import xiaozhi.modules.device.entity.DeviceEntity;
 import xiaozhi.modules.device.service.DeviceAddressBookService;
 import xiaozhi.modules.device.service.DeviceService;
+import xiaozhi.modules.device.vo.UserShowDeviceListVO;
 import xiaozhi.modules.security.user.SecurityUser;
 import xiaozhi.modules.sys.service.SysParamsService;
 
@@ -129,6 +130,23 @@ class DeviceControllerTest {
 
         assertEquals("无权限操作该设备", result.getMsg());
         verify(addressBookService, never()).saveOrUpdate(OTHER_MAC, MAC, null, true);
+    }
+
+    @Test
+    @DisplayName("全部虚拟伙伴接口返回当前空间聚合结果")
+    void allPartnersAreReturnedFromAggregateService() {
+        DeviceService deviceService = mock(DeviceService.class);
+        UserShowDeviceListVO partner = new UserShowDeviceListVO();
+        partner.setId(DEVICE_ID);
+        partner.setAgentId("agent-1");
+        partner.setAgentName("儿童故事人格");
+        when(deviceService.getAllUserDeviceList()).thenReturn(List.of(partner));
+        DeviceController controller = controller(deviceService, mock(DeviceAddressBookService.class));
+
+        Result<List<UserShowDeviceListVO>> result = controller.getAllUserDevices();
+
+        assertEquals(0, result.getCode());
+        assertEquals(List.of(partner), result.getData());
     }
 
     private DeviceController controller(DeviceService deviceService, DeviceAddressBookService addressBookService) {

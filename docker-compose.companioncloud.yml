@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile-web
-    image: companioncloud-web:phase1
+    image: companioncloud-web:ui-v2
     container_name: companioncloud-web
     restart: unless-stopped
     depends_on:

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="shared.css">
+  <style>
+    .page { background:#0e1614; }
+    .frame-title { color:white; }
+    .frame-title p, .style-index { color:rgba(255,255,255,.46); }
+    .login-demo { grid-template-columns:1fr; align-content:space-between; }
+    .login-copy { margin-top:68px; }
+    .login-copy h2 { font-size:56px; max-width:520px; }
+    .login-copy .line {
+      width:280px;height:1px;margin-top:34px;background:linear-gradient(90deg,rgba(255,255,255,.26),transparent);
+    }
+    .login-copy .metrics { display:flex;gap:36px;margin-top:22px; }
+    .login-copy .metrics div { font-size:11px;color:rgba(255,255,255,.44); }
+    .login-copy .metrics b { display:block;margin-bottom:4px;color:white;font-size:18px; }
+    .visual-grid {
+      position:absolute;right:34px;top:104px;width:380px;height:280px;opacity:.72;
+      background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);
+      background-size:32px 32px;mask-image:linear-gradient(120deg,transparent,#000)
+    }
+    .signal {
+      position:absolute;right:-42px;top:-28px;width:250px;height:250px;border-radius:38px;transform:rotate(-8deg);
+      background:linear-gradient(145deg,#28d49d,#08735b);box-shadow:0 35px 80px rgba(17,163,119,.28);
+      opacity:.72;
+    }
+    .signal::before { content:"";position:absolute;inset:34px;border-radius:26px;border:1px solid rgba(255,255,255,.25); }
+    .login-card { max-width:450px; }
+    .login-card h3 { font-size:25px; }
+    .primary-button { border-radius:10px; background:#13a879; box-shadow:0 12px 28px rgba(19,168,121,.22); }
+    .hero { min-height:172px; }
+    .hero .terminal {
+      position:absolute;right:26px;top:26px;width:220px;padding:15px;border-radius:16px;background:#172421;color:#bfe7da;font-family:Consolas,monospace;font-size:9px;line-height:1.8;
+    }
+    .hero .terminal span { color:#4bd3a7; }
+    .side { padding:26px 18px; }
+    .side .brand { color:white; }
+    .side .brand-mark { border-radius:8px; }
+    .nav-item { border-radius:8px; }
+    .content { padding-top:28px; }
+    .cards { grid-template-columns:repeat(2,1fr); }
+    .companion-card { min-height:150px; border-radius:13px; }
+    .stat { border-radius:12px; }
+    .hero { border-radius:16px; }
+  </style>
+</head>
+<body>
+  <main class="page ink">
+    <header class="frame-title">
+      <div><h1>C · 墨青掌控</h1><p>稳定、专业、高效率；适合平台管理员和重度管理任务。</p></div>
+      <div class="style-index">STYLE DIRECTION 03 / 03</div>
+    </header>
+    <section class="panels">
+      <article class="panel login-panel">
+        <div class="visual-grid"></div><div class="signal"></div>
+        <div class="login-demo">
+          <div>
+            <div class="brand"><span class="brand-mark"></span> CompanionCloud</div>
+            <div class="login-copy">
+              <h2>连接每一个伙伴，<br>掌控每一次回应。</h2>
+              <p>统一管理专属人格、声音、知识与连接状态。清晰的空间边界与权限，让团队协作更可靠。</p>
+              <div class="line"></div>
+              <div class="metrics"><div><b>99.98%</b>运行可用性</div><div><b>1.2M</b>今日对话</div><div><b>24 / 7</b>状态监测</div></div>
+            </div>
+          </div>
+          <div class="login-card">
+            <h3>登录管理空间</h3>
+            <p class="sub">使用你的 CompanionCloud 账号继续</p>
+            <div class="field"><span class="field-icon"></span>用户名</div>
+            <div class="field"><span class="field-icon" style="border-radius:50%"></span>密码</div>
+            <div class="row" style="gap:10px"><div class="field" style="flex:1;margin:0"><span class="field-icon"></span>验证码</div><div class="captcha">2 4 9 6</div></div>
+            <button class="primary-button">安全登录</button>
+            <div class="login-meta"><span>加入已有空间</span><span>联系管理员</span></div>
+          </div>
+        </div>
+      </article>
+      <article class="panel">
+        <div class="console">
+          <aside class="side">
+            <div class="brand"><span class="brand-mark"></span> Companion</div>
+            <div class="nav-group">
+              <div class="nav-caption">MONITOR</div>
+              <div class="nav-item active"><span class="nav-icon"></span>总览</div>
+              <div class="nav-item"><span class="nav-icon"></span>虚拟伙伴</div>
+              <div class="nav-item"><span class="nav-icon"></span>人格库</div>
+            </div>
+            <div class="nav-group">
+              <div class="nav-caption">RESOURCES</div>
+              <div class="nav-item"><span class="nav-icon"></span>知识库</div>
+              <div class="nav-item"><span class="nav-icon"></span>声音与音色</div>
+              <div class="nav-item"><span class="nav-icon"></span>通讯录</div>
+            </div>
+            <div class="nav-group">
+              <div class="nav-caption">ADMIN</div>
+              <div class="nav-item"><span class="nav-icon"></span>成员与权限</div>
+              <div class="nav-item"><span class="nav-icon"></span>平台设置</div>
+            </div>
+            <div class="workspace"><b>我的陪伴空间</b><span>OWNER · 3 MEMBERS</span></div>
+          </aside>
+          <div class="content">
+            <div class="topbar">
+              <div><h3>空间总览</h3><p>伙伴状态、人格与共享资源集中管理</p></div>
+              <div class="top-actions"><div class="search-pill">搜索或运行命令</div><div class="avatar">林</div></div>
+            </div>
+            <div class="hero">
+              <h4>系统运行正常</h4>
+              <p>3 个虚拟伙伴在线 · 人格与知识服务正常 · 今日无异常事件</p>
+              <span class="hero-button">查看运行报告</span>
+              <div class="terminal"><span>●</span> tenant: companion-home<br><span>●</span> devices: 3 online / 1 idle<br><span>●</span> latency: 186 ms<br><span>●</span> risk: none</div>
+            </div>
+            <div class="stats">
+              <div class="stat"><span>在线伙伴</span><b>3 / 4</b><em>75% ONLINE</em></div>
+              <div class="stat"><span>今日互动</span><b>128</b><em>+18% VS YESTERDAY</em></div>
+              <div class="stat"><span>异常事件</span><b>0</b><em>ALL SYSTEMS NORMAL</em></div>
+            </div>
+            <div class="section-row"><b>关键伙伴</b><span>查看全部 4 个伙伴</span></div>
+            <div class="cards">
+              <div class="companion-card featured"><div class="companion-head"><div class="mini-orb" style="border-radius:10px"></div><div><div class="companion-name">小满</div><div class="companion-type">儿童故事人格</div></div></div><div class="status"><span class="dot"></span>活跃 · 客厅</div><p>最近对话：2 分钟前 · 当前知识库命中正常</p><div class="card-foot"><span class="tiny-button">管理伙伴</span><span style="color:#85928e;font-size:9px">健康</span></div></div>
+              <div class="companion-card"><div class="companion-head"><div class="mini-orb" style="border-radius:10px;background:linear-gradient(145deg,#5e6a67,#293532)"></div><div><div class="companion-name">阿禾</div><div class="companion-type">生活助手人格</div></div></div><div class="status"><span class="dot" style="background:#e9b569"></span>待机 · 手机端</div><p>最近对话：12 分钟前 · 无待处理事项</p><div class="card-foot"><span class="tiny-button">管理伙伴</span><span style="color:#85928e;font-size:9px">正常</span></div></div>
+            </div>
+            <span class="footer-note" style="color:rgba(255,255,255,.32)">基于 xiaozhi-esp32-server 构建 · MIT</span>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

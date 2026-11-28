@@ -10,6 +10,7 @@ export default new Vuex.Store({
   state: {
     token: '',
     userInfo: {}, // 添加用户信息存储
+    tenant: {},
     pubConfig: { // 添加公共配置存储
       version: '',
       beianIcpNum: 'null',
@@ -41,6 +42,9 @@ export default new Vuex.Store({
       state.userInfo = userInfo
       localStorage.setItem('userInfo', JSON.stringify(userInfo))
     },
+    setTenant(state, tenant) {
+      state.tenant = tenant
+    },
     setPubConfig(state, config) {
       state.pubConfig = config
       localStorage.setItem('pubConfig', JSON.stringify(config))
@@ -48,6 +52,7 @@ export default new Vuex.Store({
     clearAuth(state) {
       state.token = ''
       state.userInfo = {}
+      state.tenant = {}
       localStorage.removeItem('token')
       localStorage.removeItem('userInfo')
     }

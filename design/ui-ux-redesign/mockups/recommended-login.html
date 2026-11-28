@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="shared.css">
+  <style>
+    :root {
+      --paper: #fbfcfa;
+      --ink: #15223c;
+      --muted: #7b8495;
+      --blue: #2f6bff;
+    }
+    body { background: #edf1f5; }
+    .recommended {
+      width: 1600px;
+      height: 1000px;
+      padding: 24px;
+      display: grid;
+      grid-template-columns: 1.25fr .75fr;
+      gap: 0;
+      background: #edf1f5;
+    }
+    .story {
+      position: relative;
+      overflow: hidden;
+      border-radius: 30px 0 0 30px;
+      padding: 50px 58px;
+      display: flex;
+      flex-direction: column;
+      background:
+        radial-gradient(circle at 76% 26%, rgba(92, 139, 255, .24), transparent 26%),
+        radial-gradient(circle at 19% 74%, rgba(255, 174, 137, .18), transparent 24%),
+        linear-gradient(145deg, #eef8f4 0%, #edf4ff 55%, #f9f4ef 100%);
+    }
+    .story::after {
+      content:"";
+      position:absolute;
+      width:650px;
+      height:650px;
+      right:-210px;
+      top:130px;
+      border-radius:50%;
+      border:1px solid rgba(47,107,255,.09);
+      box-shadow:0 0 0 82px rgba(47,107,255,.025), 0 0 0 165px rgba(47,107,255,.018);
+    }
+    .brand {
+      position:relative;
+      z-index:2;
+      font-size:20px;
+      gap:12px;
+    }
+    .brand-mark { width:38px; height:38px; border-radius:13px; background:#14213d; }
+    .brand-mark::before { width:12px;height:12px;left:13px;top:13px; }
+    .alpha {
+      display:inline-flex;align-items:center;gap:7px;margin-left:10px;padding:4px 8px;
+      border-radius:7px;background:rgba(255,255,255,.56);color:#68768e;font-size:9px;font-weight:750;letter-spacing:.08em;
+    }
+    .story-copy {
+      position:relative;
+      z-index:2;
+      margin-top:auto;
+      margin-bottom:68px;
+      max-width:600px;
+    }
+    .eyebrow {
+      display:inline-flex;align-items:center;gap:8px;
+      padding:8px 12px;border-radius:999px;
+      background:rgba(255,255,255,.66);backdrop-filter:blur(12px);
+      color:#53627a;font-size:11px;font-weight:700;
+    }
+    .eyebrow i { width:7px;height:7px;border-radius:50%;background:#38c7a3;box-shadow:0 0 0 5px rgba(56,199,163,.12); }
+    .story-copy h1 {
+      margin:24px 0 19px;
+      max-width:590px;
+      font-size:64px;
+      line-height:1.12;
+      letter-spacing:-.07em;
+    }
+    .story-copy p {
+      margin:0;
+      max-width:485px;
+      color:#5c6981;
+      font-size:16px;
+      line-height:1.75;
+    }
+    .trust-row {
+      display:flex;
+      gap:12px;
+      margin-top:28px;
+    }
+    .trust-item {
+      padding:9px 12px;
+      border-radius:10px;
+      background:rgba(255,255,255,.56);
+      color:#66748a;
+      font-size:10px;
+      font-weight:650;
+    }
+    .trust-item b { color:#263550; }
+    .story-foot {
+      position:absolute;
+      left:58px;
+      bottom:27px;
+      z-index:2;
+      font-size:9px;
+      color:rgba(21,34,60,.44);
+    }
+    .companion-stage {
+      position:absolute;
+      right:62px;
+      top:200px;
+      width:455px;
+      height:455px;
+      z-index:1;
+    }
+    .orbit {
+      position:absolute;
+      border:1px solid rgba(47,107,255,.17);
+      border-radius:50%;
+      left:50%;
+      top:50%;
+      transform:translate(-50%,-50%) rotate(-18deg);
+    }
+    .orbit.o1 { width:395px;height:150px; }
+    .orbit.o2 { width:445px;height:215px;transform:translate(-50%,-50%) rotate(28deg); }
+    .main-orb {
+      position:absolute;
+      left:50%;
+      top:50%;
+      width:198px;
+      height:198px;
+      transform:translate(-50%,-50%);
+      border-radius:50%;
+      background:
+        radial-gradient(circle at 31% 24%, rgba(255,255,255,.94), transparent 20%),
+        radial-gradient(circle at 60% 70%, rgba(111,87,225,.45), transparent 34%),
+        linear-gradient(145deg,#8ae7d4,#5c86f1 57%,#746ce7);
+      box-shadow:
+        0 42px 95px rgba(67,108,218,.32),
+        inset -20px -18px 35px rgba(42,56,145,.16),
+        inset 15px 15px 28px rgba(255,255,255,.19);
+    }
+    .main-orb::before,.main-orb::after {
+      content:"";
+      position:absolute;
+      border-radius:50%;
+      border:1px solid rgba(255,255,255,.34);
+    }
+    .main-orb::before { inset:19px; }
+    .main-orb::after { inset:43px; }
+    .wave {
+      position:absolute;
+      left:50%;
+      top:50%;
+      transform:translate(-50%,-50%);
+      display:flex;
+      gap:5px;
+      align-items:center;
+    }
+    .wave i { display:block;width:5px;border-radius:7px;background:rgba(255,255,255,.7); }
+    .wave i:nth-child(1),.wave i:nth-child(7){height:14px}
+    .wave i:nth-child(2),.wave i:nth-child(6){height:26px}
+    .wave i:nth-child(3),.wave i:nth-child(5){height:42px}
+    .wave i:nth-child(4){height:58px}
+    .floating {
+      position:absolute;
+      padding:12px 14px;
+      border-radius:14px;
+      background:rgba(255,255,255,.82);
+      box-shadow:0 18px 50px rgba(41,70,118,.14);
+      backdrop-filter:blur(16px);
+      color:#68768d;
+      font-size:9px;
+      border:1px solid rgba(255,255,255,.85);
+    }
+    .floating b { display:block;margin-bottom:4px;color:#17243e;font-size:11px; }
+    .floating.f1 { right:-8px;top:74px; }
+    .floating.f2 { left:-6px;bottom:85px; }
+    .floating .mini-dot { display:inline-block;width:6px;height:6px;border-radius:50%;background:#38c7a3;margin-right:5px; }
+    .auth-shell {
+      position:relative;
+      padding:48px 46px;
+      display:flex;
+      flex-direction:column;
+      background:#ffffff;
+      border-radius:0 30px 30px 0;
+      box-shadow:0 24px 80px rgba(33,58,112,.08);
+    }
+    .auth-top {
+      display:flex;
+      justify-content:flex-end;
+      align-items:center;
+      gap:16px;
+      color:#788397;
+      font-size:11px;
+    }
+    .auth-top span:first-child { font-weight:650;color:#4e5d74; }
+    .auth-card {
+      width:100%;
+      max-width:390px;
+      margin:auto;
+    }
+    .auth-card .welcome {
+      margin:0 0 9px;
+      font-size:13px;
+      font-weight:700;
+      color:#2f6bff;
+      letter-spacing:.03em;
+    }
+    .auth-card h2 {
+      margin:0;
+      font-size:34px;
+      letter-spacing:-.055em;
+    }
+    .auth-card .hint {
+      margin:11px 0 31px;
+      color:#7b8598;
+      font-size:13px;
+      line-height:1.65;
+    }
+    .auth-card label {
+      display:block;
+      margin:0 0 8px;
+      font-size:11px;
+      font-weight:700;
+      color:#4c5a70;
+    }
+    .auth-card .field {
+      height:50px;
+      margin-bottom:18px;
+      border-radius:13px;
+      border-color:#dfe4ed;
+      background:#fbfcfe;
+      font-size:12px;
+    }
+    .auth-card .captcha {
+      height:50px;
+      border-radius:13px;
+      background:
+        linear-gradient(125deg,transparent 45%,rgba(47,107,255,.1) 46%,rgba(47,107,255,.1) 50%,transparent 51%),
+        #f3f6fb;
+    }
+    .captcha-row {
+      display:grid;
+      grid-template-columns:1fr 118px;
+      gap:10px;
+    }
+    .captcha-row .field { margin-bottom:0; }
+    .auth-options {
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      margin:18px 0 20px;
+      font-size:11px;
+      color:#7e8899;
+    }
+    .auth-options .remember { display:flex;align-items:center;gap:7px; }
+    .check { width:14px;height:14px;border-radius:4px;background:#2f6bff;position:relative; }
+    .check::after { content:"";position:absolute;width:6px;height:3px;border-left:1.5px solid white;border-bottom:1.5px solid white;transform:rotate(-45deg);left:4px;top:4px; }
+    .auth-options b { color:#2f6bff;font-weight:700; }
+    .auth-card .primary-button {
+      height:52px;
+      margin:0;
+      border-radius:13px;
+      font-size:13px;
+      box-shadow:0 15px 34px rgba(47,107,255,.27);
+    }
+    .auth-card .other {
+      display:flex;
+      align-items:center;
+      gap:12px;
+      margin:27px 0 16px;
+      color:#9ba3b1;
+      font-size:10px;
+    }
+    .auth-card .other::before,.auth-card .other::after { content:"";flex:1;height:1px;background:#edf0f5; }
+    .outline-button {
+      width:100%;
+      height:44px;
+      border:1px solid #e0e5ee;
+      border-radius:12px;
+      background:white;
+      font:inherit;
+      font-size:11px;
+      font-weight:700;
+      color:#4f5d73;
+    }
+    .create {
+      margin-top:20px;
+      text-align:center;
+      font-size:11px;
+      color:#858fa0;
+    }
+    .create b { color:#2f6bff; }
+    .legal {
+      margin-top:auto;
+      text-align:center;
+      color:#9aa2b0;
+      font-size:9px;
+      line-height:1.6;
+    }
+    .legal b { color:#667489;font-weight:600; }
+  </style>
+</head>
+<body>
+  <main class="recommended">
+    <section class="story">
+      <div class="brand">
+        <span class="brand-mark"></span>
+        CompanionCloud
+        <span class="alpha">PREVIEW</span>
+      </div>
+
+      <div class="companion-stage">
+        <div class="orbit o1"></div><div class="orbit o2"></div>
+        <div class="main-orb">
+          <div class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="floating f1"><b><span class="mini-dot"></span>小满正在陪孩子听故事</b>客厅音箱 · 已连接 2 小时</div>
+        <div class="floating f2"><b>3 个虚拟伙伴在线</b>最近回应发生在 1 分钟前</div>
+      </div>
+
+      <div class="story-copy">
+        <div class="eyebrow"><i></i>你的陪伴空间，正在安静运行</div>
+        <h1>每一次连接，<br>都更像陪伴。</h1>
+        <p>让每个伙伴拥有独有的人格、声音和记忆，让回应更懂你，也让管理更简单。</p>
+        <div class="trust-row">
+          <div class="trust-item"><b>空间隔离</b> · 数据只在你的空间内流转</div>
+          <div class="trust-item"><b>成员协作</b> · 权限清楚可见</div>
+        </div>
+      </div>
+      <div class="story-foot">CompanionCloud · 温柔而有边界的智能陪伴</div>
+    </section>
+
+    <section class="auth-shell">
+      <div class="auth-top"><span>简体中文</span><span>帮助中心</span></div>
+      <div class="auth-card">
+        <p class="welcome">欢迎回来</p>
+        <h2>进入你的空间</h2>
+        <p class="hint">登录后继续查看虚拟伙伴、当前人格与最近的对话。</p>
+
+        <label>用户名或手机号</label>
+        <div class="field"><span class="field-icon"></span>请输入用户名或手机号</div>
+        <label>密码</label>
+        <div class="field"><span class="field-icon" style="border-radius:50%"></span>请输入密码</div>
+        <div class="captcha-row">
+          <div class="field"><span class="field-icon"></span>请输入验证码</div>
+          <div class="captcha">6 8 3 1</div>
+        </div>
+
+        <div class="auth-options">
+          <div class="remember"><span class="check"></span>记住我</div>
+          <b>忘记密码？</b>
+        </div>
+        <button class="primary-button">安全登录</button>
+        <div class="other">或使用其他方式</div>
+        <button class="outline-button">手机号登录</button>
+        <div class="create">还没有空间？ <b>创建个人空间</b></div>
+      </div>
+      <div class="legal">
+        登录即表示同意 <b>用户协议</b> 与 <b>隐私政策</b><br>
+        © 2026 CompanionCloud · 基于 xiaozhi-esp32-server 构建 · MIT
+      </div>
+    </section>
+  </main>
+</body>
+</html>

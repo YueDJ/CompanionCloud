@@ -32,6 +32,12 @@ public class UserShowDeviceListVO {
     @Schema(description = "设备别名")
     private String alias;
 
+    @Schema(description = "当前人格（Agent）ID")
+    private String agentId;
+
+    @Schema(description = "当前人格（Agent）名称")
+    private String agentName;
+
     @Schema(description = "自动更新开关(0关闭/1开启)")
     private Integer autoUpdate;
 

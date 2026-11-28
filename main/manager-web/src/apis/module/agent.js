@@ -39,19 +39,29 @@ function terminateCallbackRequest(onTerminalFailure, error) {
 
 export default {
     // 获取智能体列表
-    getAgentList(callback) {
-        RequestService.sendRequest()
+    getAgentList(callback, failCallback) {
+        const request = RequestService.sendRequest()
             .url(`${getServiceUrl()}/agent/list`)
             .method('GET')
             .success((res) => {
                 RequestService.clearRequestTime();
                 callback(res);
             })
-            .networkFail(() => {
-                RequestService.reAjaxFun(() => {
-                    this.getAgentList(callback);
-                });
-            }).send();
+            .fail((err) => {
+                RequestService.clearRequestTime();
+                if (failCallback) failCallback(err);
+            })
+            .networkFail((err) => {
+                RequestService.clearRequestTime();
+                if (failCallback) {
+                    failCallback(err);
+                } else {
+                    RequestService.reAjaxFun(() => {
+                        this.getAgentList(callback);
+                    });
+                }
+            });
+        request.send();
     },
     // 添加智能体
     addAgent(agentName, callback) {
