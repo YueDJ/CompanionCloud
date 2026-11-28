@@ -9,3 +9,4 @@ work/
 main/manager-api/target/
 main/manager-web/node_modules/
 main/manager-web/dist/
+main/manager-web/.webpack_cache/

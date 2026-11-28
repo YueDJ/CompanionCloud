@@ -30,6 +30,7 @@
 
 <script>
 import Api from '@/apis/api'
+import { emptyMembershipRoute, safeMemberRedirect } from '@/utils/navigationPolicy'
 
 export default {
   name: 'SpaceSelectView',
@@ -48,7 +49,7 @@ export default {
           return
         }
         if (this.memberships.length === 0) {
-          this.$router.replace('/no-space')
+          this.$router.replace(emptyMembershipRoute(data.data.platformAdmin))
         }
       }
     }, () => { this.loading = false })
@@ -71,7 +72,7 @@ export default {
           scopeType: data.data.scopeType,
           platformMode: false
         })
-        this.$router.replace('/home')
+        this.$router.replace(safeMemberRedirect(this.$route.query.redirect))
       })
     },
     logout() {

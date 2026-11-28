@@ -29,3 +29,19 @@ test('platform mode remains visibly distinct and provides a full-space return ac
   assert.match(shell, /logoutScope/)
   assert.match(shell, /clearTenantContext/)
 })
+
+test('dual-role users keep member navigation after opening the platform console', () => {
+  const shell = read('src/components/AppShell.vue')
+  const platform = read('src/views/PlatformView.vue')
+
+  assert.doesNotMatch(shell, /setAuthContext', \{\}\)/)
+  assert.match(shell, /showSpaceNavigation/)
+  assert.match(shell, /showPlatformManagement/)
+  assert.match(platform, /返回我的空间/)
+})
+
+test('pure platform administrators are routed to platform from empty membership views', () => {
+  const spaceSelect = read('src/views/SpaceSelectView.vue')
+  assert.match(spaceSelect, /emptyMembershipRoute/)
+  assert.doesNotMatch(spaceSelect, /replace\('\/no-space'\)/)
+})

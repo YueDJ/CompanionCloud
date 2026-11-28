@@ -9,7 +9,7 @@
         <span class="brand-name">CompanionCloud</span>
       </button>
 
-      <button class="space-switcher" type="button" @click="openSpaceSwitcher">
+      <button v-if="navigationCapabilities.showSpaceNavigation" class="space-switcher" type="button" @click="openSpaceSwitcher">
         <span class="space-avatar">{{ spaceInitial }}</span>
         <span class="space-copy">
           <b>{{ tenantName }}</b>
@@ -19,7 +19,7 @@
       </button>
 
       <nav class="app-nav" aria-label="主导航">
-        <section class="nav-group">
+        <section v-if="primaryNavigation.length" class="nav-group">
           <p>空间</p>
           <button
             v-for="item in primaryNavigation"
@@ -35,7 +35,7 @@
           </button>
         </section>
 
-        <section class="nav-group">
+        <section v-if="resourceNavigation.length" class="nav-group">
           <p>伙伴资源</p>
           <button
             v-for="item in resourceNavigation"
@@ -99,6 +99,7 @@
         </div>
         <div class="topbar-actions">
           <el-input
+            v-if="navigationCapabilities.showSpaceNavigation"
             v-model="search"
             class="global-search"
             prefix-icon="el-icon-search"
@@ -108,7 +109,7 @@
           >
             <template slot="suffix"><kbd>Ctrl K</kbd></template>
           </el-input>
-          <el-tooltip content="通知" placement="bottom">
+          <el-tooltip v-if="navigationCapabilities.showSpaceNavigation" content="通知" placement="bottom">
             <button type="button" class="icon-button" aria-label="通知" @click="showNotifications">
               <i class="el-icon-bell"></i>
               <span class="notification-dot"></span>
@@ -157,6 +158,7 @@
 import { mapState } from 'vuex'
 import Api from '@/apis/api'
 import featureManager from '@/utils/featureManager'
+import { getNavigationCapabilities } from '@/utils/navigationPolicy'
 import ChangePasswordDialog from './ChangePasswordDialog.vue'
 
 const ROUTE_TITLES = {
@@ -212,10 +214,22 @@ export default {
     platformMode() {
       return Boolean(this.tenantScope && this.tenantScope.scopeType === 'platform_scope')
     },
+    isPlatformAdmin() {
+      return Boolean(this.userInfo.platformAdmin || this.userInfo.superAdmin || this.authContext.platformAdmin)
+    },
+    navigationCapabilities() {
+      return getNavigationCapabilities({
+        platformAdmin: this.isPlatformAdmin,
+        platformMode: this.platformMode,
+        memberships: this.authContext.memberships,
+        tenantRole: this.tenant.currentUserRole
+      })
+    },
     hasMultipleSpaces() {
       return (this.authContext.memberships || []).length > 1
     },
     tenantName() {
+      if (this.$route.name === 'platform') return '平台控制台'
       return this.tenant.name || this.$t('system.name') || '我的陪伴空间'
     },
     memberCount() {
@@ -223,6 +237,7 @@ export default {
     },
     roleLabel() {
       if (this.platformMode) return '平台超级管理员'
+      if (this.$route.name === 'platform' && this.isPlatformAdmin) return '平台超级管理员'
       const labels = { owner: '空间所有者', admin: '管理员', member: '成员' }
       return labels[this.tenant.currentUserRole] || '空间成员'
     },
@@ -236,12 +251,14 @@ export default {
       return ROUTE_TITLES[this.$route.name] || 'CompanionCloud'
     },
     primaryNavigation() {
+      if (!this.navigationCapabilities.showSpaceNavigation) return []
       return [
         { path: '/home', label: '总览', icon: 'el-icon-s-home', names: ['home'] },
         { path: '/partners', label: '我的伙伴', icon: 'el-icon-s-custom', names: ['partners', 'partnerDetail'], badge: this.partnerCount }
       ]
     },
     resourceNavigation() {
+      if (!this.navigationCapabilities.showSpaceNavigation) return []
       const items = [
         { path: '/personas', label: '人格库', icon: 'el-icon-user', names: ['personas', 'RoleConfig'], badge: this.personaCount }
       ]
@@ -258,11 +275,13 @@ export default {
     },
     managementNavigation() {
       const items = []
-      if (!this.platformMode && this.tenant.currentUserRole === 'owner') {
+      if (this.navigationCapabilities.showMemberManagement) {
         items.push({ path: '/members', label: '成员与权限', icon: 'el-icon-user-solid', names: ['members'] })
       }
-      items.push({ path: '/space-settings', label: '空间设置', icon: 'el-icon-setting', names: ['spaceSettings'] })
-      if (this.userInfo.superAdmin) {
+      if (this.navigationCapabilities.showSpaceSettings) {
+        items.push({ path: '/space-settings', label: '空间设置', icon: 'el-icon-setting', names: ['spaceSettings'] })
+      }
+      if (this.navigationCapabilities.showPlatformManagement) {
         items.push({ path: '/platform', label: '平台管理', icon: 'el-icon-s-tools', names: ['platform'] })
       }
       return items
@@ -321,6 +340,10 @@ export default {
         this.returnToPlatform()
         return
       }
+      if (!this.tenantScope || !this.tenantScope.scopeId) {
+        this.enterMemberSpace('/space-settings')
+        return
+      }
       if (!this.hasMultipleSpaces) {
         this.navigate('/space-settings')
         return
@@ -335,11 +358,44 @@ export default {
     },
     navigate(path) {
       this.mobileNavOpen = false
-      if (path === '/platform' && this.platformMode) {
-        this.returnToPlatform()
+      if (path === '/platform') {
+        if (this.tenantScope && this.tenantScope.scopeId) {
+          this.returnToPlatform()
+        } else if (this.$route.path !== path) {
+          this.$router.push(path)
+        }
+        return
+      }
+      if (path !== '/platform' && (!this.tenantScope || !this.tenantScope.scopeId)
+          && this.navigationCapabilities.hasMemberships) {
+        this.enterMemberSpace(path)
         return
       }
       if (this.$route.path !== path) this.$router.push(path)
+    },
+    enterMemberSpace(targetPath = '/home') {
+      const memberships = this.authContext.memberships || []
+      if (memberships.length === 0) {
+        this.$router.push('/platform')
+        return
+      }
+      if (memberships.length > 1) {
+        this.$router.push({ name: 'spaceSelect', query: { redirect: targetPath } })
+        return
+      }
+      const membership = memberships[0]
+      Api.auth.selectTenant(membership.tenantId, ({ data }) => {
+        if (data.code !== 0) return
+        this.$store.commit('setTenantScope', data.data)
+        this.$store.commit('setTenant', {
+          id: membership.tenantId,
+          name: membership.tenantName,
+          currentUserRole: membership.role,
+          scopeType: data.data.scopeType,
+          platformMode: false
+        })
+        this.$router.push(targetPath)
+      })
     },
     submitSearch() {
       const keyword = this.search.trim()
@@ -372,7 +428,6 @@ export default {
     returnToPlatform() {
       Api.auth.logoutScope(() => {
         this.$store.commit('clearTenantContext')
-        this.$store.commit('setAuthContext', {})
         this.$router.push('/platform')
       }, () => {
         this.$store.commit('clearTenantContext')
