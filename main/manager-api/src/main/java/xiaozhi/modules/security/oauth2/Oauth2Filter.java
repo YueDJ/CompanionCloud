@@ -118,7 +118,7 @@ public class Oauth2Filter extends AuthenticatingFilter {
     protected boolean onLoginSuccess(AuthenticationToken token, org.apache.shiro.subject.Subject subject,
             ServletRequest request, ServletResponse response) throws Exception {
         HttpServletRequest httpRequest = (HttpServletRequest) request;
-        boolean required = requiresTenantScope(httpRequest.getRequestURI());
+        boolean required = requiresTenantScope(httpRequest);
         String scopeId = httpRequest.getHeader(TenantContext.SCOPE_HEADER);
         if (StringUtils.isBlank(scopeId)) {
             if (required) {
@@ -163,6 +163,15 @@ public class Oauth2Filter extends AuthenticatingFilter {
                 || uri.startsWith("/ota/")
                 || uri.startsWith("/doc.html")
                 || uri.startsWith("/v3/api-docs"));
+    }
+
+    boolean requiresTenantScope(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        String contextPath = request.getContextPath();
+        if (StringUtils.isNotBlank(contextPath) && path.startsWith(contextPath)) {
+            path = path.substring(contextPath.length());
+        }
+        return requiresTenantScope(path);
     }
 
     private void writeFailure(HttpServletResponse response, int errorCode) throws IOException {
