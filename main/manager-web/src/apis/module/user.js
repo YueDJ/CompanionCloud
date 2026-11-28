@@ -62,26 +62,6 @@ export default {
                 })
             }).send()
     },
-    // 注册账号
-    register(registerForm, callback, failCallback) {
-        RequestService.sendRequest()
-            .url(`${getServiceUrl()}/user/register`)
-            .method('POST')
-            .data(registerForm)
-            .success((res) => {
-                RequestService.clearRequestTime()
-                callback(res)
-            })
-            .fail((err) => {
-                RequestService.clearRequestTime()
-                failCallback(err)
-            })
-            .networkFail(() => {
-                RequestService.reAjaxFun(() => {
-                    this.register(registerForm, callback, failCallback)
-                })
-            }).send()
-    },
     // 保存设备配置
     saveDeviceConfig(device_id, configData, callback) {
         RequestService.sendRequest()

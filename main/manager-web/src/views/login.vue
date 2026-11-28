@@ -111,10 +111,7 @@
                 justify-content: space-between;
                 margin-top: 20px;
               ">
-              <div v-if="allowUserRegister" style="cursor: pointer" @click="goToRegister">
-                {{ $t("login.register") }}
-              </div>
-              <div style="cursor: pointer" @click="goToForgetPassword" v-if="enableMobileRegister">
+            <div style="cursor: pointer" @click="goToForgetPassword" v-if="enableMobileLogin">
                 {{ $t("login.forgetPassword") }}
               </div>
             </div>
@@ -122,7 +119,7 @@
           <div class="login-btn" @click="login">{{ $t("login.login") }}</div>
 
           <!-- 登录方式切换按钮 -->
-          <div class="login-type-container" v-if="enableMobileRegister">
+          <div class="login-type-container" v-if="enableMobileLogin">
             <div style="display: flex; gap: 10px">
               <el-tooltip :content="$t('login.mobileLogin')" placement="bottom">
                 <el-button :type="isMobileLogin ? 'primary' : 'default'" icon="el-icon-mobile" circle
@@ -168,8 +165,7 @@ export default {
   },
   computed: {
     ...mapState({
-      allowUserRegister: (state) => state.pubConfig.allowUserRegister,
-      enableMobileRegister: (state) => state.pubConfig.enableMobileRegister,
+      enableMobileLogin: (state) => state.pubConfig.enableMobileLogin,
       mobileAreaList: (state) => state.pubConfig.mobileAreaList,
       sm2PublicKey: (state) => state.pubConfig.sm2PublicKey,
     }),
@@ -237,7 +233,7 @@ export default {
     this.fetchCaptcha();
     this.$store.dispatch("fetchPubConfig").then(() => {
       // 根据配置决定默认登录方式
-      this.isMobileLogin = this.enableMobileRegister;
+      this.isMobileLogin = this.enableMobileLogin;
     });
   },
   methods: {
@@ -383,9 +379,6 @@ export default {
       }, 1000);
     },
 
-    goToRegister() {
-      goToPage("/register");
-    },
     goToForgetPassword() {
       goToPage("/retrieve-password");
     }

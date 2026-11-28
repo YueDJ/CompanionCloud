@@ -32,13 +32,15 @@
 ![步骤](images/alisms/sms-25.png)
 
 以上步骤，会得到access_key_id和access_key_secret，请把它写入到智控台参数，`aliyun.sms.access_key_id`、`aliyun.sms.access_key_secret`
-## 第四步 启动手机注册功能
+## 第四步 配置已有账号的手机短信能力
 
 1、正常来说，以上信息都填完后，会有这个效果，如果没有，可能缺少了某个步骤
 
 ![步骤](images/alisms/sms-31.png)
 
-2、开启允许非管理员用户可注册，将参数`server.allow_user_register`设置成`true`
+2、公众自助注册已关闭。账号只能通过平台创建空间或 owner 发出的单次邀请激活码建立；
+   `server.allow_user_register` 已从代码和参数中移除，不能重新开放注册。
 
-3、开启手机注册功能，将参数`server.enable_mobile_register`设置成`true`
+3、开启已有账号的手机短信登录/找回密码能力，将参数`server.enable_mobile_register`设置成`true`；
+   该参数不会创建账号，也不会重新开放公众注册。
 ![步骤](images/alisms/sms-32.png)

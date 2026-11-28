@@ -110,19 +110,15 @@
         </div>
 
         <div class="login-options">
-          <button v-if="enableMobileRegister" type="button" class="text-button" @click="switchLoginType">
+          <button v-if="enableMobileLogin" type="button" class="text-button" @click="switchLoginType">
             {{ isMobileLogin ? "使用用户名登录" : "使用手机号登录" }}
           </button>
-          <button v-if="enableMobileRegister" type="button" class="text-button" @click="goToForgetPassword">
+          <button v-if="enableMobileLogin" type="button" class="text-button" @click="goToForgetPassword">
             忘记密码？
           </button>
         </div>
 
         <el-button class="login-button" :loading="loading" @click="login">安全登录</el-button>
-
-        <button v-if="allowUserRegister" type="button" class="create-space" @click="goToRegister">
-          还没有空间？<b>创建个人空间</b>
-        </button>
 
         <p class="auth-legal">
           登录即表示同意
@@ -173,8 +169,7 @@ export default {
   },
   computed: {
     ...mapState({
-      allowUserRegister: state => state.pubConfig.allowUserRegister,
-      enableMobileRegister: state => state.pubConfig.enableMobileRegister,
+      enableMobileLogin: state => state.pubConfig.enableMobileLogin,
       mobileAreaList: state => state.pubConfig.mobileAreaList || [],
       sm2PublicKey: state => state.pubConfig.sm2PublicKey
     }),
@@ -193,14 +188,14 @@ export default {
   mounted() {
     this.fetchCaptcha()
     this.$store.dispatch('fetchPubConfig').then(() => {
-      this.isMobileLogin = Boolean(this.enableMobileRegister)
+      this.isMobileLogin = Boolean(this.enableMobileLogin)
     })
   },
   methods: {
     fetchCaptcha() {
       const token = localStorage.getItem('token')
       if (token) {
-        this.$router.replace('/home')
+        this.getUserInfo()
         return
       }
       this.captchaUuid = getUUID()
@@ -236,10 +231,36 @@ export default {
       Api.user.getUserInfo(({ data }) => {
         if (data.code === 0) {
           this.$store.commit('setUserInfo', data.data)
-          goToPage('/home')
+          this.bootstrapSession()
         } else {
           showDanger('用户信息获取失败')
         }
+      })
+    },
+    bootstrapSession() {
+      Api.auth.getContext(({ data }) => {
+        if (data.code !== 0 || !data.data) {
+          showDanger(data.msg || '无法加载账号空间')
+          return
+        }
+        const context = data.data
+        this.$store.commit('setAuthContext', context)
+        if (context.currentScope) {
+          this.$store.commit('setTenantScope', context.currentScope)
+          this.$router.replace('/home')
+          return
+        }
+        if (context.platformAdmin) {
+          this.$router.replace('/platform')
+          return
+        }
+        if ((context.memberships || []).length > 1) {
+          this.$router.replace('/space-select')
+          return
+        }
+        this.$router.replace('/no-space')
+      }, (error) => {
+        showDanger(error?.data?.msg || '无法加载账号空间')
       })
     },
     login() {
@@ -285,9 +306,6 @@ export default {
           this.fetchCaptcha()
         }
       )
-    },
-    goToRegister() {
-      goToPage('/register')
     },
     goToForgetPassword() {
       goToPage('/retrieve-password')

@@ -18,6 +18,7 @@ import org.springframework.context.annotation.Role;
 
 import xiaozhi.modules.security.oauth2.Oauth2Realm;
 import xiaozhi.modules.sys.service.SysParamsService;
+import xiaozhi.modules.tenant.service.TenantScopeService;
 
 class ShiroConfigTest {
 
@@ -25,17 +26,20 @@ class ShiroConfigTest {
     void beanPostProcessorFactoriesDoNotInstantiateShiroConfigOrBusinessDependenciesEarly() throws Exception {
         Method lifecycleFactory = ShiroConfig.class.getDeclaredMethod("lifecycleBeanPostProcessor");
         Method filterFactory = ShiroConfig.class.getDeclaredMethod(
-                "shirFilter", WebSecurityManager.class, SysParamsService.class);
+                "shirFilter", WebSecurityManager.class, SysParamsService.class, TenantScopeService.class);
 
         assertTrue(Modifier.isStatic(lifecycleFactory.getModifiers()));
         assertTrue(BeanPostProcessor.class.isAssignableFrom(ShiroFilterFactoryBean.class));
         assertTrue(Modifier.isStatic(filterFactory.getModifiers()));
         Lazy securityManagerLazy = filterFactory.getParameters()[0].getAnnotation(Lazy.class);
         Lazy sysParamsServiceLazy = filterFactory.getParameters()[1].getAnnotation(Lazy.class);
+        Lazy tenantScopeServiceLazy = filterFactory.getParameters()[2].getAnnotation(Lazy.class);
         assertNotNull(securityManagerLazy);
         assertNotNull(sysParamsServiceLazy);
+        assertNotNull(tenantScopeServiceLazy);
         assertTrue(securityManagerLazy.value());
         assertTrue(sysParamsServiceLazy.value());
+        assertTrue(tenantScopeServiceLazy.value());
     }
 
     @Test

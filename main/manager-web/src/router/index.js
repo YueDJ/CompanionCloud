@@ -91,11 +91,25 @@ const routes = [
     }
   },
   {
-    path: '/register',
-    name: 'Register',
+    path: '/space-select',
+    name: 'spaceSelect',
+    component: function () {
+      return import('../views/SpaceSelectView.vue')
+    }
+  },
+  {
+    path: '/no-space',
+    name: 'noSpace',
+    component: function () {
+      return import('../views/NoSpaceView.vue')
+    }
+  },
+  {
+    path: '/invite/:token',
+    name: 'invitationAccept',
     meta: { public: true },
     component: function () {
-      return import('../views/register.vue')
+      return import('../views/InvitationAcceptView.vue')
     }
   },
   {
@@ -246,12 +260,17 @@ VueRouter.prototype.push = function push(location) {
 }
 
 // 匿名可访问的路由白名单
-const anonRouteNames = new Set(['login', 'Register', 'RetrievePassword', 'welcome'])
+const anonRouteNames = new Set(['login', 'RetrievePassword', 'welcome', 'invitationAccept'])
 
 // 路由守卫
 router.beforeEach((to, from, next) => {
   const token = localStorage.getItem('token');
   const isAnonRoute = anonRouteNames.has(to.name);
+
+  if (to.name === 'invitationAccept') {
+    next()
+    return
+  }
 
   if (isAnonRoute && token) {
     next({ name: 'home', replace: true })
@@ -263,6 +282,17 @@ router.beforeEach((to, from, next) => {
       name: 'login',
       replace: true
     })
+    return
+  }
+
+  const scope = localStorage.getItem('tenantScope')
+  const exemptScopeRoutes = new Set(['platform', 'spaceSelect', 'noSpace', 'invitationAccept'])
+  if (!isAnonRoute && !scope && !exemptScopeRoutes.has(to.name)) {
+    let platformAdmin = false
+    try {
+      platformAdmin = Boolean(JSON.parse(localStorage.getItem('userInfo') || '{}').platformAdmin)
+    } catch (e) { /* ignore malformed cache */ }
+    next({ name: platformAdmin ? 'platform' : 'spaceSelect', replace: true })
     return
   }
 

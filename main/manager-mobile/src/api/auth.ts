@@ -54,12 +54,33 @@ export interface UserInfo {
   superAdmin: number
 }
 
+export interface TenantScope {
+  scopeId: string
+  tenantId: string
+  tenantName: string
+  scopeType: 'member_scope' | 'platform_scope'
+  role: 'owner' | 'admin' | 'member'
+  expiresAt: string
+}
+
+export interface AuthContext {
+  userId: number
+  username: string
+  platformAdmin: boolean
+  memberships: Array<{
+    tenantId: string
+    tenantName: string
+    role: 'owner' | 'admin' | 'member'
+    status: string
+  }>
+  currentScope?: TenantScope
+}
+
 // 公共配置响应数据类型
 export interface PublicConfig {
-  enableMobileRegister: boolean
+  enableMobileLogin: boolean
   version: string
   year: string
-  allowUserRegister: boolean
   mobileAreaList: Array<{
     name: string
     key: string
@@ -90,14 +111,16 @@ export function getPublicConfig() {
   })
 }
 
-// 注册数据类型
-export interface RegisterData {
-  username: string
-  password: string
-  captchaId: string
-  areaCode: string
-  mobile: string
-  mobileCaptcha: string
+export function getAuthContext() {
+  return http.Get<AuthContext>('/auth/context', {
+    meta: { ignoreAuth: false, toast: false },
+  })
+}
+
+export function selectTenant(tenantId: string) {
+  return http.Post<TenantScope>(`/auth/tenants/${tenantId}/select`, {}, {
+    meta: { ignoreAuth: false, toast: true },
+  })
 }
 
 // 发送短信验证码
@@ -110,16 +133,6 @@ export function sendSmsCode(data: {
     meta: {
       ignoreAuth: true,
       toast: false,
-    },
-  })
-}
-
-// 用户注册
-export function register(data: RegisterData) {
-  return http.Post('/user/register', data, {
-    meta: {
-      ignoreAuth: true,
-      toast: true,
     },
   })
 }

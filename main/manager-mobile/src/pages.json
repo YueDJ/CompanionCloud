@@ -181,13 +181,8 @@
       }
     },
     {
-      "path": "pages/register/index",
-      "type": "page",
-      "layout": "default",
-      "style": {
-        "navigationStyle": "custom",
-        "navigationBarTitleText": "注册"
-      }
+      "path": "pages/no-space/index",
+      "type": "page"
     },
     {
       "path": "pages/settings/index",
@@ -197,6 +192,10 @@
         "navigationBarTitleText": "设置",
         "navigationStyle": "custom"
       }
+    },
+    {
+      "path": "pages/space-select/index",
+      "type": "page"
     },
     {
       "path": "pages/voiceprint/index",

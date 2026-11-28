@@ -33,7 +33,8 @@ import xiaozhi.modules.sys.enums.SuperAdminEnum;
 import xiaozhi.modules.sys.service.SysParamsService;
 import xiaozhi.modules.sys.service.SysUserService;
 import xiaozhi.modules.sys.vo.AdminPageUserVO;
-import xiaozhi.modules.tenant.service.TenantService;
+import xiaozhi.modules.platform.service.PlatformAdminService;
+import xiaozhi.modules.tenant.service.TenantScopeService;
 
 /**
  * 系统用户
@@ -49,7 +50,8 @@ public class SysUserServiceImpl extends BaseServiceImpl<SysUserDao, SysUserEntit
 
     private final SysParamsService sysParamsService;
 
-    private final TenantService tenantService;
+    private final PlatformAdminService platformAdminService;
+    private final TenantScopeService tenantScopeService;
 
     @Override
     public SysUserDTO getByUsername(String username) {
@@ -84,26 +86,20 @@ public class SysUserServiceImpl extends BaseServiceImpl<SysUserDao, SysUserEntit
         String password = PasswordUtils.encode(entity.getPassword());
         entity.setPassword(password);
 
-        // 保存用户
-        Long userCount = getUserCount();
-        if (userCount == 0) {
-            entity.setSuperAdmin(SuperAdminEnum.YES.value());
-        } else {
-            entity.setSuperAdmin(SuperAdminEnum.NO.value());
-        }
+        // sys_user is a global identity. Platform privileges and tenant membership are separate.
+        entity.setSuperAdmin(SuperAdminEnum.NO.value());
         entity.setStatus(1);
 
         insert(entity);
-
-        String tenantId = tenantService.createPersonalTenant(entity.getId(), entity.getUsername());
-        entity.setTenantId(tenantId);
-        entity.setTenantRole("owner");
-        updateById(entity);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void deleteById(Long id) {
+        if (platformAdminService.isActive(id) && platformAdminService.wouldRemoveLastActiveAdmin(id)) {
+            throw new RenException(ErrorCode.LAST_PLATFORM_ADMIN_PROTECTED);
+        }
+        tenantScopeService.invalidateUser(id);
         // 删除用户
         baseDao.deleteById(id);
         // 删除设备
@@ -157,11 +153,6 @@ public class SysUserServiceImpl extends BaseServiceImpl<SysUserDao, SysUserEntit
         String password = generatePassword();
         changePasswordDirectly(userId, password);
         return password;
-    }
-
-    private Long getUserCount() {
-        QueryWrapper<SysUserEntity> queryWrapper = new QueryWrapper<>();
-        return baseDao.selectCount(queryWrapper);
     }
 
     @Override
@@ -236,23 +227,19 @@ public class SysUserServiceImpl extends BaseServiceImpl<SysUserDao, SysUserEntit
     @Transactional(rollbackFor = Exception.class)
     public void changeStatus(Integer status, String[] userIds) {
         for (String userId : userIds) {
+            Long targetId = Long.parseLong(userId);
+            if (Integer.valueOf(0).equals(status)
+                    && platformAdminService.isActive(targetId)
+                    && platformAdminService.wouldRemoveLastActiveAdmin(targetId)) {
+                throw new RenException(ErrorCode.LAST_PLATFORM_ADMIN_PROTECTED);
+            }
+            if (Integer.valueOf(0).equals(status)) {
+                tenantScopeService.invalidateUser(targetId);
+            }
             SysUserEntity entity = new SysUserEntity();
-            entity.setId(Long.parseLong(userId));
+            entity.setId(targetId);
             entity.setStatus(status);
             updateById(entity);
         }
-    }
-
-    @Override
-    public boolean getAllowUserRegister() {
-        String allowUserRegister = sysParamsService.getValue(Constant.SERVER_ALLOW_USER_REGISTER, true);
-        if (allowUserRegister.equals("true")) {
-            return true;
-        }
-        Long userCount = baseDao.selectCount(new QueryWrapper<SysUserEntity>());
-        if (userCount == 0) {
-            return true;
-        }
-        return false;
     }
 }

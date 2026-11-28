@@ -122,50 +122,6 @@ public class LoginController {
         return sysUserTokenService.refreshToken(oldToken);
     }
 
-    @PostMapping("/register")
-    @Operation(summary = "注册")
-    public Result<Void> register(@RequestBody LoginDTO login) {
-        if (!sysUserService.getAllowUserRegister()) {
-            throw new RenException(ErrorCode.USER_REGISTER_DISABLED);
-        }
-
-        String password = login.getPassword();
-
-        // 使用工具类解密并验证验证码
-        String actualPassword = Sm2DecryptUtil.decryptAndValidateCaptcha(
-                password, login.getCaptchaId(), captchaService, sysParamsService);
-
-        login.setPassword(actualPassword);
-
-        // 是否开启手机注册
-        Boolean isMobileRegister = sysParamsService
-                .getValueObject(Constant.SysMSMParam.SERVER_ENABLE_MOBILE_REGISTER.getValue(), Boolean.class);
-        boolean validate;
-        if (isMobileRegister) {
-            // 验证用户是否是手机号码
-            boolean validPhone = ValidatorUtils.isValidPhone(login.getUsername());
-            if (!validPhone) {
-                throw new RenException(ErrorCode.USERNAME_NOT_PHONE);
-            }
-            // 验证短信验证码是否正常
-            validate = captchaService.validateSMSValidateCode(login.getUsername(), login.getMobileCaptcha(), false);
-            if (!validate) {
-                throw new RenException(ErrorCode.SMS_CODE_ERROR);
-            }
-        }
-
-        // 按照用户名获取用户
-        SysUserDTO userDTO = sysUserService.getByUsername(login.getUsername());
-        if (userDTO != null) {
-            throw new RenException(ErrorCode.PHONE_ALREADY_REGISTERED);
-        }
-        userDTO = new SysUserDTO();
-        userDTO.setUsername(login.getUsername());
-        userDTO.setPassword(login.getPassword());
-        sysUserService.save(userDTO);
-        return new Result<>();
-    }
-
     @GetMapping("/info")
     @Operation(summary = "用户信息获取")
     public Result<UserDetail> info() {
@@ -230,11 +186,10 @@ public class LoginController {
     @Operation(summary = "公共配置")
     public Result<Map<String, Object>> pubConfig() {
         Map<String, Object> config = new HashMap<>();
-        config.put("enableMobileRegister", sysParamsService
+        config.put("enableMobileLogin", sysParamsService
                 .getValueObject(Constant.SysMSMParam.SERVER_ENABLE_MOBILE_REGISTER.getValue(), Boolean.class));
         config.put("version", Constant.VERSION);
         config.put("year", "©" + Calendar.getInstance().get(Calendar.YEAR));
-        config.put("allowUserRegister", sysUserService.getAllowUserRegister());
         List<SysDictDataItem> list = sysDictDataService.getDictDataByType(Constant.DictType.MOBILE_AREA.getValue());
         config.put("mobileAreaList", list);
         config.put("beianIcpNum", sysParamsService.getValue(Constant.SysBaseParam.BEIAN_ICP_NUM.getValue(), true));
