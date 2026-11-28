@@ -706,7 +706,7 @@ export default {
 .captcha-row {
   margin-bottom: 13px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 118px;
+  grid-template-columns: minmax(0, 1fr) 150px;
   gap: 10px;
 }
 
@@ -727,7 +727,7 @@ export default {
 .captcha-button img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 
 .captcha-button span {
