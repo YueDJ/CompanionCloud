@@ -2,6 +2,8 @@ package xiaozhi.modules.device.service.impl;
 
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.mock;
@@ -17,8 +19,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
+import org.mockito.ArgumentCaptor;
 
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
+import com.baomidou.mybatisplus.core.conditions.Wrapper;
 
 import xiaozhi.common.redis.RedisUtils;
 import xiaozhi.common.tenant.TenantContext;
@@ -27,6 +32,8 @@ import xiaozhi.modules.device.dao.DeviceDao;
 import xiaozhi.modules.device.entity.DeviceEntity;
 import xiaozhi.modules.device.service.DeviceAddressBookService;
 import xiaozhi.modules.device.service.OtaService;
+import xiaozhi.modules.agent.dao.AgentDao;
+import xiaozhi.modules.agent.entity.AgentEntity;
 import xiaozhi.modules.security.user.SecurityUser;
 import xiaozhi.modules.sys.service.SysParamsService;
 import xiaozhi.modules.sys.service.SysUserUtilService;
@@ -186,6 +193,71 @@ class DeviceServiceImplTest {
 
         verify(dao, never()).delete(any(UpdateWrapper.class));
         verify(addressBookService, never()).deleteByMacAddresses(anyList());
+    }
+
+    @Test
+    @DisplayName("查询全部虚拟伙伴时返回终端及其当前人格名称")
+    void allPartnersContainDeviceAndCurrentPersonaNames() {
+        DeviceDao deviceDao = mock(DeviceDao.class);
+        DeviceEntity first = device(USER_ID, "device-1");
+        first.setAgentId("agent-1");
+        DeviceEntity second = device(USER_ID, "device-2");
+        second.setAgentId("agent-2");
+        when(deviceDao.selectList(any())).thenReturn(List.of(first, second));
+
+        AgentDao agentDao = mock(AgentDao.class);
+        AgentEntity firstAgent = new AgentEntity();
+        firstAgent.setId("agent-1");
+        firstAgent.setAgentName("儿童故事人格");
+        AgentEntity secondAgent = new AgentEntity();
+        secondAgent.setId("agent-2");
+        secondAgent.setAgentName("长辈陪伴人格");
+        when(agentDao.selectList(any())).thenReturn(List.of(firstAgent, secondAgent));
+
+        DeviceServiceImpl service = new DeviceServiceImpl(
+                deviceDao, mock(SysUserUtilService.class), mock(SysParamsService.class),
+                mock(RedisUtils.class), mock(OtaService.class), mock(DeviceAddressBookService.class),
+                agentDao, null) {
+            {
+                this.baseDao = deviceDao;
+            }
+        };
+
+        var partners = service.getAllUserDeviceList();
+
+        assertEquals(2, partners.size());
+        assertEquals("agent-1", partners.get(0).getAgentId());
+        assertEquals("儿童故事人格", partners.get(0).getAgentName());
+        assertEquals("agent-2", partners.get(1).getAgentId());
+        assertEquals("长辈陪伴人格", partners.get(1).getAgentName());
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Wrapper<AgentEntity>> agentQuery = ArgumentCaptor.forClass(Wrapper.class);
+        verify(agentDao).selectList(agentQuery.capture());
+        assertTrue(agentQuery.getValue().getSqlSegment().contains("tenant_id"));
+    }
+
+    @Test
+    @DisplayName("超级管理员读取虚拟伙伴也必须显式锁定当前空间")
+    void allPartnersQueryExplicitlyFiltersCurrentTenant() {
+        DeviceDao deviceDao = mock(DeviceDao.class);
+        when(deviceDao.selectList(any())).thenReturn(List.of());
+        DeviceServiceImpl service = new DeviceServiceImpl(
+                deviceDao, mock(SysUserUtilService.class), mock(SysParamsService.class),
+                mock(RedisUtils.class), mock(OtaService.class), mock(DeviceAddressBookService.class),
+                mock(AgentDao.class), null) {
+            {
+                this.baseDao = deviceDao;
+            }
+        };
+
+        service.getAllUserDeviceList();
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<QueryWrapper<DeviceEntity>> query = ArgumentCaptor.forClass(QueryWrapper.class);
+        verify(deviceDao).selectList(query.capture());
+        assertTrue(query.getValue().getSqlSegment().contains("tenant_id"));
+        assertEquals(TENANT_ID, query.getValue().getParamNameValuePairs().values().iterator().next());
     }
 
     private DeviceServiceImpl serviceWithDao(DeviceDao dao, DeviceAddressBookService addressBookService) {

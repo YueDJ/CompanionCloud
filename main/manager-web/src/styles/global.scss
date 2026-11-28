@@ -1,3 +1,39 @@
+:root {
+  --cc-ink: #15223c;
+  --cc-ink-secondary: #536177;
+  --cc-muted: #68748a;
+  --cc-action: #2f6bff;
+  --cc-success: #38c7a3;
+  --cc-warm: #ff9b72;
+  --cc-canvas: #f4f7fb;
+  --cc-surface: #ffffff;
+  --cc-border: #e8ecf2;
+  --dialog-table-max: 1280px;
+}
+
+html,
+body {
+  margin: 0;
+  min-width: 0;
+  min-height: 100%;
+  background: var(--cc-canvas);
+  color: var(--cc-ink);
+  font-family: "Segoe UI Variable", "Microsoft YaHei UI", "PingFang SC", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  overflow-x: hidden;
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+}
+
 // 覆盖 autofill 样式
 input:-webkit-autofill,
 input:-webkit-autofill:hover,
@@ -24,7 +60,7 @@ select:-webkit-autofill:focus {
 .is-light {
   border: 1px solid #e4e7ed !important;
   color: #595959;
-  font-size: 14px;
+  font-size: 15px;
   background: #fafcfe !important;
   .popper__arrow {
     border-top-color: #e4e7ed !important;
@@ -43,11 +79,6 @@ select:-webkit-autofill:focus {
     background: #f0f3fe;
     border-radius: 3px;
   }
-}
-
-// 大弹框宽度档位（表格档使用）
-:root {
-  --dialog-table-max: 1280px;
 }
 
 /* 全局弹框遮罩 */
@@ -70,4 +101,156 @@ select:-webkit-autofill:focus {
   align-items: center;
   justify-content: center;
   overflow: auto;
+}
+
+/* Legacy management pages inherit the new application shell. */
+.app-viewport .main-wrapper {
+  width: 100%;
+  margin: 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box;
+}
+
+.app-viewport .el-button,
+.app-viewport .el-input__inner,
+.app-viewport .el-textarea__inner,
+.app-viewport .el-form-item__label,
+.app-viewport .el-form-item__content,
+.app-viewport .el-table th,
+.app-viewport .el-table td,
+.app-viewport .el-dialog__body,
+.app-viewport .el-message-box__message {
+  font-size: 14px !important;
+}
+
+.app-viewport .el-table .cell {
+  line-height: 1.55;
+}
+
+.app-viewport .el-tag,
+.app-viewport .el-pagination,
+.app-viewport .el-pager li,
+.app-viewport .el-select-dropdown__item,
+.app-viewport .el-dropdown-menu__item {
+  font-size: 13px !important;
+}
+
+.app-viewport .el-dialog__title,
+.app-viewport .el-message-box__title {
+  font-size: 18px !important;
+}
+
+@media (max-width: 760px) {
+  .app-viewport .main-wrapper,
+  .app-viewport .content-panel,
+  .app-viewport .content-area,
+  .app-viewport .kb-section,
+  .app-viewport .el-card {
+    width: 100% !important;
+    max-width: 100%;
+    min-width: 0 !important;
+    box-sizing: border-box;
+  }
+
+  .app-viewport .content-panel {
+    overflow: hidden !important;
+  }
+
+  .app-viewport .content-area {
+    overflow-x: auto !important;
+  }
+
+  .app-viewport .operation-header,
+  .app-viewport .kb-section-header {
+    width: 100%;
+    align-items: flex-start !important;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .app-viewport .right-operations {
+    width: 100%;
+    margin-left: 0 !important;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .app-viewport .right-operations .search-input {
+    width: 100% !important;
+    margin-right: 0 !important;
+  }
+
+  .app-viewport .page-title {
+    width: 100%;
+    font-size: 22px !important;
+    white-space: normal;
+  }
+
+  .app-viewport .ctrl_btn {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+
+.el-button--primary {
+  border-color: var(--cc-action);
+  background: var(--cc-action);
+}
+
+.el-button--primary:hover,
+.el-button--primary:focus {
+  border-color: #245de9;
+  background: #245de9;
+}
+
+.el-button:not(.el-button--text) {
+  border-radius: 9px;
+  font-weight: 600;
+}
+
+.el-input__inner,
+.el-textarea__inner {
+  border-color: #dfe5ee;
+  border-radius: 10px;
+  color: var(--cc-ink);
+}
+
+.el-input__inner:focus,
+.el-textarea__inner:focus {
+  border-color: var(--cc-action);
+}
+
+.el-card {
+  border-color: var(--cc-border);
+  box-shadow: none;
+}
+
+.el-dropdown-menu {
+  padding: 7px;
+  border: 1px solid var(--cc-border);
+  border-radius: 11px;
+  box-shadow: 0 12px 30px rgba(31, 52, 94, .12);
+}
+
+.el-dropdown-menu__item {
+  border-radius: 7px;
+  font-size: 13px;
+}
+
+.el-message {
+  min-width: 260px;
+  border-radius: 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
 }

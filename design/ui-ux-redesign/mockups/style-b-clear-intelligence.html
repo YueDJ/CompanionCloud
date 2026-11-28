@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="shared.css">
+  <style>
+    .page { background: #e7edf5; }
+    .login-panel {
+      background:
+        radial-gradient(circle at 86% 15%, rgba(110, 224, 205, .28), transparent 30%),
+        radial-gradient(circle at 12% 92%, rgba(255, 176, 142, .18), transparent 28%),
+        linear-gradient(145deg, #f8fbff, #e9f5f2);
+    }
+    .login-demo { grid-template-columns: 1.08fr .92fr; gap: 28px; align-items: end; }
+    .login-copy h2 { font-size: 40px; max-width: 380px; }
+    .login-copy .eyebrow {
+      display:inline-flex; align-items:center; gap:8px; margin-top:36px; padding:7px 11px;
+      border-radius:999px; background:rgba(255,255,255,.74); color:#4f6179; font-size:11px; font-weight:700;
+    }
+    .login-copy .eyebrow i { width:7px;height:7px;border-radius:50%;background:#38c7a3; }
+    .visual-orbit { position:relative; height:196px; margin-top:38px; }
+    .visual-orbit .big-orb {
+      position:absolute; left:88px; top:0; width:150px; height:150px; border-radius:50%;
+      background: radial-gradient(circle at 32% 25%, #fff, transparent 21%),
+                  linear-gradient(145deg,#80e4cf,#5d8cff 58%,#6f65eb);
+      box-shadow:0 35px 75px rgba(63,116,238,.3);
+    }
+    .visual-orbit .big-orb::before { content:""; position:absolute; inset:20px; border-radius:50%; border:1px solid rgba(255,255,255,.42); }
+    .visual-orbit .ring { position:absolute; border:1px solid rgba(47,107,255,.18); border-radius:50%; transform:rotate(-20deg); }
+    .visual-orbit .ring.one { width:285px;height:105px;left:18px;top:24px; }
+    .visual-orbit .ring.two { width:335px;height:145px;left:-4px;top:3px; transform:rotate(14deg); }
+    .visual-orbit .capture { position:absolute; right:25px;top:98px;padding:12px 14px;border-radius:15px;background:rgba(255,255,255,.82);box-shadow:0 15px 40px rgba(43,72,119,.12);font-size:10px;color:#66758b; }
+    .visual-orbit .capture b { display:block;color:#14213d;font-size:12px;margin-bottom:4px; }
+    .login-card { margin-bottom:24px; }
+    .login-panel .login-demo > .login-card { align-self:center; }
+    .side { border: 0; }
+    .content { background:
+      radial-gradient(circle at 80% 0%, rgba(80,126,255,.06), transparent 25%), #f5f7fa; }
+    .hero { min-height:170px; }
+    .hero h4 { max-width:360px; }
+    .hero .hero-orb-wrap { position:absolute;right:32px;top:26px;width:180px;height:120px; }
+    .hero .small-orbit { position:absolute;inset:12px 30px;border:1px solid rgba(47,107,255,.16);border-radius:50%;transform:rotate(-14deg); }
+    .hero .orb { right:28px;top:12px;width:96px;height:96px; }
+    .hero .activity {
+      position:absolute;right:130px;top:31px;padding:9px 11px;border-radius:11px;background:rgba(255,255,255,.82);
+      color:#5b6c86;font-size:9px;box-shadow:0 12px 30px rgba(46,77,130,.1);
+    }
+    .hero .activity b { display:block;color:#14213d;font-size:10px;margin-bottom:3px; }
+    .cards { grid-template-columns:repeat(3,1fr); }
+    .login-card h3 { font-size:28px; }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="frame-title">
+      <div><h1>B · 清透智感</h1><p>清透、可信、有人情味的科技；兼顾家庭用户与专业管理者。</p></div>
+      <div class="style-index">STYLE DIRECTION 02 / 03</div>
+    </header>
+    <section class="panels">
+      <article class="panel login-panel">
+        <div class="login-demo">
+          <div>
+            <div class="brand"><span class="brand-mark"></span> CompanionCloud</div>
+            <div class="login-copy">
+              <div class="eyebrow"><i></i>你的陪伴空间，正在安静运行</div>
+              <h2>让科技有回应，<br>让陪伴更自然。</h2>
+              <p>让每个伙伴拥有独有的人格、声音和记忆，让每一次回应都更懂你。所有内容都在你的空间内安全共享。</p>
+            </div>
+            <div class="visual-orbit">
+              <div class="ring one"></div><div class="ring two"></div><div class="big-orb"></div>
+              <div class="capture"><b>3 个虚拟伙伴在线</b>最近回应 1 分钟前</div>
+            </div>
+          </div>
+          <div class="login-card">
+            <h3>进入你的空间</h3>
+            <p class="sub">欢迎回来，一切都已经为你准备好。</p>
+            <div class="field"><span class="field-icon"></span>用户名</div>
+            <div class="field"><span class="field-icon" style="border-radius:50%"></span>密码</div>
+            <div class="row" style="gap:10px">
+              <div class="field" style="flex:1;margin:0"><span class="field-icon"></span>验证码</div>
+              <div class="captcha">7 5 1 9</div>
+            </div>
+            <button class="primary-button">登录 CompanionCloud</button>
+            <div class="login-meta"><span>创建个人空间</span><span>忘记密码</span></div>
+          </div>
+        </div>
+      </article>
+      <article class="panel">
+        <div class="console">
+          <aside class="side">
+            <div class="brand"><span class="brand-mark"></span> Companion</div>
+            <div class="nav-group">
+              <div class="nav-caption">空间</div>
+              <div class="nav-item active"><span class="nav-icon"></span>总览</div>
+              <div class="nav-item"><span class="nav-icon"></span>虚拟伙伴</div>
+              <div class="nav-item"><span class="nav-icon"></span>人格库</div>
+            </div>
+            <div class="nav-group">
+              <div class="nav-caption">共享能力</div>
+              <div class="nav-item"><span class="nav-icon"></span>知识库</div>
+              <div class="nav-item"><span class="nav-icon"></span>声音与音色</div>
+              <div class="nav-item"><span class="nav-icon"></span>成员</div>
+            </div>
+            <div class="workspace"><b>我的陪伴空间</b><span>空间所有者 · 3 位成员</span></div>
+          </aside>
+          <div class="content">
+            <div class="topbar">
+              <div><h3>下午好，林先生</h3><p>今天有 3 个虚拟伙伴在线，没有需要处理的异常。</p></div>
+              <div class="top-actions"><div class="search-pill">搜索伙伴、人格或记录</div><div class="avatar">林</div></div>
+            </div>
+            <div class="hero">
+              <h4>小满正在陪孩子听故事</h4>
+              <p>客厅音箱 · 温柔讲述模式 · 2 小时 18 分钟</p>
+              <span class="hero-button">查看当前对话</span>
+              <div class="hero-orb-wrap"><div class="small-orbit"></div><div class="orb"></div></div>
+              <div class="activity"><b>更关注孩子的提问</b>知识库已命中 3 次</div>
+            </div>
+            <div class="stats">
+              <div class="stat"><span>虚拟伙伴</span><b>4</b><em>全部可用</em></div>
+              <div class="stat"><span>在线伙伴</span><b>3 / 4</b><em>1 个待机</em></div>
+              <div class="stat"><span>今日互动</span><b>128</b><em>+18% 较昨日</em></div>
+            </div>
+            <div class="section-row"><b>我的虚拟伙伴</b><span>管理全部</span></div>
+            <div class="cards">
+              <div class="companion-card featured"><div class="companion-head"><div class="mini-orb"></div><div><div class="companion-name">小满</div><div class="companion-type">儿童故事人格</div></div></div><div class="status"><span class="dot"></span>正在对话 · 客厅</div><p>温柔耐心，会主动追问孩子的想法。</p><div class="card-foot"><span class="tiny-button">管理伙伴</span><span style="color:#8a94a5;font-size:9px">刚刚</span></div></div>
+              <div class="companion-card"><div class="companion-head"><div class="mini-orb" style="background:linear-gradient(145deg,#ffe4d7,#ffb18b)"></div><div><div class="companion-name">阿禾</div><div class="companion-type">生活助手人格</div></div></div><div class="status"><span class="dot" style="background:#e9b569"></span>待机 · 手机</div><p>帮你记住日常，提醒真正重要的小事。</p><div class="card-foot"><span class="tiny-button">管理伙伴</span><span style="color:#8a94a5;font-size:9px">12 分钟前</span></div></div>
+              <div class="companion-card"><div class="companion-head"><div class="mini-orb" style="background:linear-gradient(145deg,#dee6ff,#a9bfff)"></div><div><div class="companion-name">外婆的伙伴</div><div class="companion-type">长辈陪伴人格</div></div></div><div class="status"><span class="dot"></span>在线 · 客厅</div><p>说话慢一点，多听一会儿，多提醒一次。</p><div class="card-foot"><span class="tiny-button">管理伙伴</span><span style="color:#8a94a5;font-size:9px">今天</span></div></div>
+            </div>
+            <span class="footer-note">基于 xiaozhi-esp32-server 构建 · MIT</span>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

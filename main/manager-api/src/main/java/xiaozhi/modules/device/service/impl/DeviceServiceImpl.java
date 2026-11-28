@@ -15,6 +15,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TimeZone;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import javax.crypto.Mac;
@@ -307,6 +308,37 @@ public class DeviceServiceImpl extends BaseServiceImpl<DeviceDao, DeviceEntity> 
     public List<UserShowDeviceListVO> getUserDeviceList(Long userId, String agentId) {
         List<DeviceEntity> devices = getUserDevices(userId, agentId);
         return devices.stream().map(this::toUserShowDeviceListVO).toList();
+    }
+
+    @Override
+    public List<UserShowDeviceListVO> getAllUserDeviceList() {
+        String tenantId = TenantContext.requireTenantId();
+        QueryWrapper<DeviceEntity> deviceQuery = new QueryWrapper<>();
+        deviceQuery.eq("tenant_id", tenantId);
+        List<DeviceEntity> devices = baseDao.selectList(deviceQuery);
+        if (CollUtil.isEmpty(devices)) {
+            return Collections.emptyList();
+        }
+
+        Set<String> agentIds = devices.stream()
+                .map(DeviceEntity::getAgentId)
+                .filter(StringUtils::isNotBlank)
+                .collect(Collectors.toSet());
+        Map<String, AgentEntity> agents = agentIds.isEmpty()
+                ? Collections.emptyMap()
+                : agentDao.selectList(new QueryWrapper<AgentEntity>()
+                        .in("id", agentIds)
+                        .eq("tenant_id", tenantId))
+                        .stream()
+                        .collect(Collectors.toMap(AgentEntity::getId, Function.identity(), (first, second) -> first));
+
+        return devices.stream().map(device -> {
+            UserShowDeviceListVO vo = toUserShowDeviceListVO(device);
+            AgentEntity agent = agents.get(device.getAgentId());
+            vo.setAgentId(device.getAgentId());
+            vo.setAgentName(agent == null ? null : agent.getAgentName());
+            return vo;
+        }).toList();
     }
 
     private UserShowDeviceListVO toUserShowDeviceListVO(DeviceEntity device) {

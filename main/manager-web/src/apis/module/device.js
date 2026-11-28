@@ -2,6 +2,28 @@ import { getServiceUrl } from '../api';
 import RequestService from '../httpRequest';
 
 export default {
+    // 当前空间的全部虚拟伙伴（硬件终端）
+    getAllPartners(callback, failCallback) {
+        RequestService.sendRequest()
+            .url(`${getServiceUrl()}/device/list`)
+            .method('GET')
+            .success((res) => {
+                RequestService.clearRequestTime();
+                callback(res);
+            })
+            .fail((err) => {
+                RequestService.clearRequestTime();
+                if (failCallback) {
+                    failCallback(err);
+                }
+            })
+            .networkFail((err) => {
+                console.error('获取虚拟伙伴列表失败:', err);
+                RequestService.reAjaxFun(() => {
+                    this.getAllPartners(callback, failCallback);
+                });
+            }).send();
+    },
     // 已绑设备
     getAgentBindDevices(agentId, callback, failCallback) {
         RequestService.sendRequest()

@@ -7,8 +7,9 @@ const routes = [
   {
     path: '/',
     name: 'welcome',
+    meta: { public: true },
     component: function () {
-      return import('../views/login.vue')
+      return import('../views/LoginView.vue')
     }
   },
   {
@@ -28,20 +29,71 @@ const routes = [
   {
     path: '/login',
     name: 'login',
+    meta: { public: true },
     component: function () {
-      return import('../views/login.vue')
+      return import('../views/LoginView.vue')
     }
   },
   {
     path: '/home',
     name: 'home',
     component: function () {
-      return import('../views/home.vue')
+      return import('../views/HomeView.vue')
+    }
+  },
+  {
+    path: '/partners',
+    name: 'partners',
+    component: function () {
+      return import('../views/PartnersView.vue')
+    }
+  },
+  {
+    path: '/partners/:deviceId',
+    name: 'partnerDetail',
+    component: function () {
+      return import('../views/PartnerDetailView.vue')
+    }
+  },
+  {
+    path: '/personas',
+    name: 'personas',
+    component: function () {
+      return import('../views/PersonasView.vue')
+    }
+  },
+  {
+    path: '/members',
+    name: 'members',
+    component: function () {
+      return import('../views/MembersView.vue')
+    }
+  },
+  {
+    path: '/space-settings',
+    name: 'spaceSettings',
+    component: function () {
+      return import('../views/SpaceSettingsView.vue')
+    }
+  },
+  {
+    path: '/platform',
+    name: 'platform',
+    component: function () {
+      return import('../views/PlatformView.vue')
+    }
+  },
+  {
+    path: '/about',
+    name: 'about',
+    component: function () {
+      return import('../views/AboutView.vue')
     }
   },
   {
     path: '/register',
     name: 'Register',
+    meta: { public: true },
     component: function () {
       return import('../views/register.vue')
     }
@@ -49,6 +101,7 @@ const routes = [
   {
     path: '/retrieve-password',
     name: 'RetrievePassword',
+    meta: { public: true },
     component: function () {
       return import('../views/retrievePassword.vue')
     }

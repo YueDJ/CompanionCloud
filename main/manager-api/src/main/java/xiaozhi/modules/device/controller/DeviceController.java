@@ -96,6 +96,14 @@ public class DeviceController {
         return new Result<List<UserShowDeviceListVO>>().ok(devices);
     }
 
+    @GetMapping("/list")
+    @Operation(summary = "获取当前空间的全部虚拟伙伴")
+    @RequiresPermissions("sys:role:normal")
+    public Result<List<UserShowDeviceListVO>> getAllUserDevices() {
+        return new Result<List<UserShowDeviceListVO>>()
+                .ok(deviceService.getAllUserDeviceList());
+    }
+
     @PostMapping("/bind/{agentId}")
     @Operation(summary = "设备在线接口")
     @RequiresPermissions("sys:role:normal")

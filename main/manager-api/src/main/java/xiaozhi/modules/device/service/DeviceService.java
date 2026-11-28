@@ -37,6 +37,11 @@ public interface DeviceService extends BaseService<DeviceEntity> {
     List<UserShowDeviceListVO> getUserDeviceList(Long userId, String agentId);
 
     /**
+     * 获取当前租户全部虚拟伙伴（硬件终端），并补充当前人格名称。
+     */
+    List<UserShowDeviceListVO> getAllUserDeviceList();
+
+    /**
      * 解绑设备
      */
     void unbindDevice(Long userId, String deviceId);

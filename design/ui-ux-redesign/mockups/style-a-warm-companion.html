@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="shared.css">
+  <style>
+    .page { background: #efe6d9; }
+    .style-index { color: #7f7467; }
+    .login-demo { grid-template-columns: 1fr; align-content: space-between; }
+    .login-copy { margin-top: 78px; }
+    .login-copy h2 { font-size: 60px; max-width: 520px; }
+    .soft-scene {
+      position: absolute;
+      right: 40px;
+      bottom: 40px;
+      width: 350px;
+      height: 260px;
+      opacity: .92;
+    }
+    .soft-scene .halo {
+      position: absolute;
+      width: 220px;
+      height: 220px;
+      right: 35px;
+      top: 5px;
+      border-radius: 50%;
+      background: rgba(255,255,255,.5);
+      box-shadow: 0 35px 90px rgba(109,83,61,.12);
+    }
+    .soft-scene .friend {
+      position: absolute;
+      right: 78px;
+      top: 38px;
+      width: 132px;
+      height: 132px;
+      border-radius: 52% 48% 47% 53%;
+      background: linear-gradient(145deg, #f7ad90, #e88e72);
+      box-shadow: inset -16px -18px 28px rgba(148,80,60,.14), 0 20px 45px rgba(148,80,60,.18);
+    }
+    .soft-scene .friend::before,
+    .soft-scene .friend::after {
+      content: ""; position: absolute; top: 55px; width: 11px; height: 15px;
+      border-radius: 50%; background: #473d36;
+    }
+    .soft-scene .friend::before { left: 43px; }
+    .soft-scene .friend::after { right: 43px; }
+    .soft-scene .smile {
+      position: absolute; top: 83px; left: 61px; width: 18px; height: 10px;
+      border-bottom: 3px solid #473d36; border-radius: 50%;
+    }
+    .soft-scene .leaf {
+      position: absolute; width: 95px; height: 160px; right: 8px; top: 76px;
+      border-radius: 90% 0 90% 0; transform: rotate(25deg);
+      background: rgba(102,145,116,.2);
+    }
+    .login-card { max-width: 440px; }
+    .login-card h3 { font-family: Georgia, "Songti SC", serif; font-weight: 500; }
+    .primary-button { border-radius: 999px; background: #37695d; }
+    .search-pill { border-color: rgba(55,105,93,.12); }
+    .side { padding-left: 14px; padding-right: 14px; }
+    .nav-item.active { background: #e5efe9; }
+    .hero { min-height: 170px; }
+    .hero .wave {
+      position: absolute; right: 118px; top: 73px; display: flex; align-items: center; gap: 5px;
+    }
+    .hero .wave i { display: block; width: 6px; border-radius: 9px; background: rgba(55,105,93,.45); }
+    .hero .wave i:nth-child(1) { height: 20px; }
+    .hero .wave i:nth-child(2) { height: 42px; }
+    .hero .wave i:nth-child(3) { height: 29px; }
+    .hero .wave i:nth-child(4) { height: 48px; }
+    .hero .wave i:nth-child(5) { height: 23px; }
+    .cards { grid-template-columns: repeat(2, 1fr); }
+    .companion-card { min-height: 145px; }
+  </style>
+</head>
+<body>
+  <main class="page warm">
+    <header class="frame-title">
+      <div><h1>A · 暖光陪伴</h1><p>柔和、亲近、家庭感更强；用抽象陪伴体代替传统机器人插画。</p></div>
+      <div class="style-index">STYLE DIRECTION 01 / 03</div>
+    </header>
+    <section class="panels">
+      <article class="panel login-panel">
+        <div class="login-demo">
+          <div>
+            <div class="brand"><span class="brand-mark"></span> CompanionCloud</div>
+            <div class="login-copy">
+              <h2>让每一次连接，<br>都更像陪伴。</h2>
+              <p>让每个伙伴拥有独有的人格、声音和记忆。你的陪伴空间，安静地运行着。</p>
+            </div>
+            <div class="soft-scene">
+              <div class="halo"></div><div class="leaf"></div>
+              <div class="friend"><span class="smile"></span></div>
+            </div>
+          </div>
+          <div class="login-card">
+            <h3>欢迎回来</h3>
+            <p class="sub">登录你的陪伴空间</p>
+            <div class="field"><span class="field-icon"></span>用户名或手机号</div>
+            <div class="field"><span class="field-icon" style="border-radius:50%"></span>输入密码</div>
+            <div class="row" style="gap:10px">
+              <div class="field" style="flex:1;margin:0"><span class="field-icon"></span>验证码</div>
+              <div class="captcha">6 3 8 2</div>
+            </div>
+            <button class="primary-button">进入我的空间</button>
+            <div class="login-meta"><span>创建新空间</span><span>登录遇到问题？</span></div>
+          </div>
+        </div>
+      </article>
+      <article class="panel">
+        <div class="console">
+          <aside class="side">
+            <div class="brand"><span class="brand-mark"></span> Companion</div>
+            <div class="nav-group">
+              <div class="nav-caption">空间</div>
+              <div class="nav-item active"><span class="nav-icon"></span>总览</div>
+              <div class="nav-item"><span class="nav-icon"></span>虚拟伙伴</div>
+              <div class="nav-item"><span class="nav-icon"></span>人格库</div>
+            </div>
+            <div class="nav-group">
+              <div class="nav-caption">共享能力</div>
+              <div class="nav-item"><span class="nav-icon"></span>知识库</div>
+              <div class="nav-item"><span class="nav-icon"></span>声音</div>
+              <div class="nav-item"><span class="nav-icon"></span>成员</div>
+            </div>
+            <div class="workspace"><b>我的陪伴空间</b><span>空间所有者 · 3 位成员</span></div>
+          </aside>
+          <div class="content">
+            <div class="topbar">
+              <div><h3>下午好，林先生</h3><p>家里一切安好，3 个虚拟伙伴在线。</p></div>
+              <div class="top-actions"><div class="search-pill">搜索伙伴、人格或记录</div><div class="avatar">林</div></div>
+            </div>
+            <div class="hero">
+              <h4>小满正在陪孩子听故事</h4>
+              <p>客厅音箱 · 已连接 2 小时 18 分钟</p>
+              <span class="hero-button">查看对话</span>
+              <div class="wave"><i></i><i></i><i></i><i></i><i></i></div><div class="orb"></div>
+            </div>
+            <div class="stats">
+              <div class="stat"><span>虚拟伙伴</span><b>4</b><em>全部可用</em></div>
+              <div class="stat"><span>在线伙伴</span><b>3 / 4</b><em>1 个待机</em></div>
+              <div class="stat"><span>今日对话</span><b>128</b><em>+18% 较昨日</em></div>
+            </div>
+            <div class="section-row"><b>正在陪伴</b><span>查看全部 4 个伙伴</span></div>
+            <div class="cards">
+              <div class="companion-card featured"><div class="companion-head"><div class="mini-orb"></div><div><div class="companion-name">小满</div><div class="companion-type">儿童故事人格</div></div></div><div class="status"><span class="dot"></span>正在对话 · 客厅</div><p>温柔耐心，喜欢用提问鼓励孩子表达。</p><div class="card-foot"><span class="tiny-button">继续对话</span><span style="color:#8b968f;font-size:9px">刚刚</span></div></div>
+              <div class="companion-card"><div class="companion-head"><div class="mini-orb" style="background:linear-gradient(145deg,#f9d9cb,#f0b09d)"></div><div><div class="companion-name">阿禾</div><div class="companion-type">生活助手人格</div></div></div><div class="status"><span class="dot" style="background:#e4b66f"></span>待机 · 手机端</div><p>帮你记住家里的日常，也提醒重要的小事。</p><div class="card-foot"><span class="tiny-button">管理伙伴</span><span style="color:#8b968f;font-size:9px">12 分钟前</span></div></div>
+            </div>
+            <span class="footer-note">基于 xiaozhi-esp32-server 构建 · MIT</span>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

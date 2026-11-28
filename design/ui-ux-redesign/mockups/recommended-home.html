@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="shared.css">
+  <style>
+    :root {
+      --ink:#15223c;
+      --ink-2:#536177;
+      --muted:#8791a2;
+      --blue:#2f6bff;
+      --mint:#38c7a3;
+    }
+    body { background:#e8edf3; }
+    .app {
+      width:1600px;
+      height:1000px;
+      padding:18px;
+      display:grid;
+      grid-template-columns:224px 1fr;
+      gap:0;
+      background:#e8edf3;
+    }
+    .sidebar {
+      background:#ffffff;
+      border-radius:28px 0 0 28px;
+      padding:28px 18px 22px;
+      display:flex;
+      flex-direction:column;
+      border-right:1px solid #edf0f4;
+    }
+    .brand {
+      height:40px;
+      padding:0 8px;
+      font-size:17px;
+      gap:10px;
+    }
+    .brand-mark {
+      width:35px;height:35px;border-radius:12px;
+    }
+    .brand-mark::before { width:11px;height:11px;left:12px;top:12px; }
+    .space-switch {
+      margin:28px 0 26px;
+      padding:12px;
+      border-radius:15px;
+      border:1px solid #e8ecf2;
+      background:#fbfcfe;
+      display:flex;
+      align-items:center;
+      gap:10px;
+      font-size:11px;
+    }
+    .space-icon {
+      width:32px;height:32px;border-radius:10px;display:grid;place-items:center;
+      color:white;background:linear-gradient(145deg,#6e91ff,#38c7a3);
+      box-shadow:0 8px 18px rgba(47,107,255,.2);
+    }
+    .space-switch b { display:block;font-size:11px;color:#263550; }
+    .space-switch span { display:block;margin-top:3px;color:#8d96a6;font-size:9px; }
+    .space-chevron { margin-left:auto;color:#9ca5b2;font-size:9px; }
+    .nav-section { margin-bottom:22px; }
+    .nav-section > p {
+      margin:0 10px 8px;
+      color:#a0a8b5;
+      font-size:9px;
+      font-weight:760;
+      letter-spacing:.12em;
+      text-transform:uppercase;
+    }
+    .nav-item {
+      height:41px;
+      padding:0 12px;
+      margin-bottom:3px;
+      display:flex;
+      align-items:center;
+      gap:11px;
+      border-radius:12px;
+      color:#667287;
+      font-size:12px;
+      font-weight:620;
+    }
+    .nav-item.active {
+      color:#245de9;
+      background:#edf3ff;
+      font-weight:760;
+    }
+    .nav-icon {
+      width:17px;height:17px;border:1.6px solid currentColor;border-radius:5px;position:relative;
+    }
+    .nav-item.active .nav-icon { background:rgba(47,107,255,.08); }
+    .nav-badge {
+      margin-left:auto;
+      min-width:20px;height:19px;padding:0 5px;border-radius:7px;
+      display:grid;place-items:center;background:#edf1f7;color:#788397;font-size:9px;
+    }
+    .sidebar-foot { margin-top:auto; padding-top:16px; }
+    .plan-card {
+      padding:14px;
+      border-radius:15px;
+      background:linear-gradient(145deg,#eef8f5,#edf3ff);
+      color:#657389;
+      font-size:9px;
+      line-height:1.6;
+    }
+    .plan-card b { display:block;color:#21314f;font-size:11px;margin-bottom:3px; }
+    .profile {
+      display:flex;align-items:center;gap:10px;margin-top:14px;padding:0 6px;
+    }
+    .profile .avatar { width:34px;height:34px;border-radius:50%; }
+    .profile b { display:block;font-size:11px; }
+    .profile span { display:block;color:#939ba9;font-size:9px;margin-top:3px; }
+    .main-shell {
+      position:relative;
+      overflow:hidden;
+      border-radius:0 28px 28px 0;
+      background:#f7f9fc;
+      display:flex;
+      flex-direction:column;
+    }
+    .topbar {
+      height:76px;
+      padding:0 32px;
+      display:flex;
+      align-items:center;
+      border-bottom:1px solid #ebeff4;
+      background:rgba(255,255,255,.78);
+      backdrop-filter:blur(12px);
+    }
+    .crumbs {
+      display:flex;align-items:center;gap:8px;color:#8b94a3;font-size:10px;
+    }
+    .crumbs b { color:#38475f;font-weight:650; }
+    .global-search {
+      margin-left:auto;
+      width:288px;
+      height:38px;
+      border:1px solid #e4e9f0;
+      border-radius:12px;
+      background:#f9fafc;
+      display:flex;
+      align-items:center;
+      padding:0 12px;
+      color:#9ca4b1;
+      font-size:10px;
+      gap:9px;
+    }
+    .cmd {
+      margin-left:auto;
+      padding:3px 6px;
+      border-radius:5px;
+      background:#eef1f5;
+      font-size:8px;
+    }
+    .top-action {
+      width:36px;height:36px;border-radius:11px;border:1px solid #e4e9f0;background:white;
+      margin-left:10px;display:grid;place-items:center;color:#6a7589;font-size:12px;
+    }
+    .content {
+      padding:30px 32px 44px;
+      overflow:hidden;
+    }
+    .page-heading {
+      display:flex;
+      align-items:flex-end;
+      justify-content:space-between;
+    }
+    .page-heading h1 {
+      margin:0;
+      font-size:30px;
+      letter-spacing:-.055em;
+    }
+    .page-heading p {
+      margin:8px 0 0;
+      color:#7b8697;
+      font-size:11px;
+    }
+    .primary {
+      height:39px;
+      padding:0 16px;
+      border:0;
+      border-radius:11px;
+      background:#2f6bff;
+      color:white;
+      font:inherit;
+      font-size:11px;
+      font-weight:720;
+      box-shadow:0 10px 24px rgba(47,107,255,.22);
+    }
+    .overview {
+      display:grid;
+      grid-template-columns:1.55fr .75fr;
+      gap:14px;
+      margin-top:22px;
+    }
+    .status-card {
+      position:relative;
+      min-height:224px;
+      padding:25px;
+      border-radius:22px;
+      overflow:hidden;
+      background:
+        radial-gradient(circle at 81% 32%, rgba(107,229,204,.25), transparent 22%),
+        linear-gradient(120deg,#eef5ff,#effaf6);
+      border:1px solid rgba(255,255,255,.8);
+    }
+    .status-card::after {
+      content:"";
+      position:absolute;right:-10px;bottom:-92px;width:310px;height:310px;border-radius:50%;
+      border:1px solid rgba(47,107,255,.1);box-shadow:0 0 0 45px rgba(47,107,255,.025),0 0 0 90px rgba(47,107,255,.018);
+    }
+    .status-chip {
+      display:inline-flex;align-items:center;gap:7px;padding:6px 9px;border-radius:999px;
+      background:rgba(255,255,255,.7);color:#4e6078;font-size:9px;font-weight:710;
+    }
+    .status-chip i { width:6px;height:6px;border-radius:50%;background:#38c7a3;box-shadow:0 0 0 4px rgba(56,199,163,.12); }
+    .status-card h2 {
+      margin:18px 0 8px;
+      max-width:420px;
+      font-size:27px;
+      letter-spacing:-.05em;
+    }
+    .status-card p {
+      margin:0;
+      color:#6c798d;
+      font-size:11px;
+      line-height:1.7;
+      max-width:400px;
+    }
+    .status-actions { display:flex;gap:9px;margin-top:22px; }
+    .soft-button {
+      height:35px;padding:0 13px;border:1px solid #dce6f1;border-radius:10px;background:rgba(255,255,255,.72);
+      color:#4e6076;font:inherit;font-size:10px;font-weight:680;
+    }
+    .status-visual {
+      position:absolute;right:32px;top:36px;width:205px;height:150px;
+    }
+    .status-visual .orb {
+      right:35px;top:15px;width:112px;height:112px;
+    }
+    .status-visual .orbit {
+      position:absolute;border:1px solid rgba(47,107,255,.16);border-radius:50%;
+      width:210px;height:78px;right:-15px;top:39px;transform:rotate(-16deg);
+    }
+    .status-visual .voice-card {
+      position:absolute;right:-4px;bottom:2px;padding:9px 11px;border-radius:11px;
+      background:rgba(255,255,255,.8);color:#6a788d;font-size:8px;box-shadow:0 12px 30px rgba(49,78,124,.1);
+    }
+    .status-visual .voice-card b { display:block;color:#22324e;font-size:9px;margin-bottom:3px; }
+    .quick-card {
+      min-height:224px;
+      padding:20px;
+      border-radius:22px;
+      background:white;
+      border:1px solid #e9edf3;
+    }
+    .section-head {
+      display:flex;align-items:center;justify-content:space-between;
+    }
+    .section-head b { font-size:13px; }
+    .section-head span { color:#2f6bff;font-size:9px;font-weight:700; }
+    .quick-list { margin-top:14px; }
+    .quick-item {
+      min-height:47px;
+      display:flex;align-items:center;gap:10px;
+      border-bottom:1px solid #f0f2f6;
+    }
+    .quick-item:last-child { border-bottom:0; }
+    .quick-icon {
+      width:29px;height:29px;border-radius:9px;display:grid;place-items:center;
+      background:#f1f5ff;color:#3c6fe9;font-size:10px;font-weight:750;
+    }
+    .quick-item b { display:block;font-size:10px; }
+    .quick-item span { display:block;margin-top:3px;color:#97a0ae;font-size:8px; }
+    .quick-item .plus { margin-left:auto;color:#9ba4b2;font-size:12px; }
+    .metrics {
+      display:grid;
+      grid-template-columns:repeat(4,1fr);
+      gap:12px;
+      margin-top:14px;
+    }
+    .metric {
+      padding:16px 17px;
+      border-radius:16px;
+      background:white;
+      border:1px solid #e9edf3;
+    }
+    .metric span { color:#8791a1;font-size:9px; }
+    .metric b { display:block;margin-top:8px;font-size:24px;letter-spacing:-.05em; }
+    .metric em { display:block;margin-top:5px;color:#47a98e;font-style:normal;font-size:8px; }
+    .below {
+      display:grid;
+      grid-template-columns:1.38fr .62fr;
+      gap:14px;
+      margin-top:18px;
+    }
+    .section-title {
+      display:flex;align-items:center;justify-content:space-between;margin-bottom:11px;
+    }
+    .section-title b { font-size:13px; }
+    .section-title span { color:#2f6bff;font-size:9px;font-weight:700; }
+    .companion-grid { display:grid;grid-template-columns:repeat(3,1fr);gap:11px; }
+    .companion {
+      min-height:183px;
+      padding:16px;
+      border-radius:17px;
+      background:white;
+      border:1px solid #e8ecf2;
+    }
+    .companion.active { border-color:rgba(47,107,255,.28);box-shadow:0 14px 32px rgba(47,107,255,.07); }
+    .companion-head { display:flex;align-items:center;gap:10px; }
+    .companion-orb {
+      width:40px;height:40px;border-radius:13px;
+      background:linear-gradient(145deg,#dffaf2,#b8cbff);
+    }
+    .companion-name { font-size:11px;font-weight:750; }
+    .companion-type { margin-top:3px;color:#8c96a6;font-size:8px; }
+    .state { display:flex;align-items:center;gap:6px;margin-top:16px;color:#637087;font-size:9px; }
+    .state i { width:6px;height:6px;border-radius:50%;background:#38c7a3; }
+    .companion p { height:34px;margin:9px 0 11px;color:#8a94a3;font-size:9px;line-height:1.55; }
+    .tag-row { display:flex;gap:5px;flex-wrap:wrap; }
+    .tag { padding:4px 6px;border-radius:6px;background:#f4f6fa;color:#6f7c90;font-size:7px; }
+    .companion-foot { display:flex;justify-content:space-between;align-items:center;margin-top:13px; }
+    .open { color:#2f6bff;font-size:8px;font-weight:700; }
+    .last { color:#a0a8b4;font-size:7px; }
+    .activity {
+      min-height:260px;
+      padding:18px;
+      border-radius:18px;
+      background:white;
+      border:1px solid #e8ecf2;
+    }
+    .timeline { margin-top:12px; }
+    .event {
+      display:grid;grid-template-columns:26px 1fr;gap:10px;position:relative;padding-bottom:16px;
+    }
+    .event:not(:last-child)::before {
+      content:"";position:absolute;left:12px;top:23px;width:1px;height:calc(100% - 13px);background:#eef1f5;
+    }
+    .event-dot {
+      width:25px;height:25px;border-radius:8px;display:grid;place-items:center;
+      background:#edf4ff;color:#2f6bff;font-size:8px;font-weight:760;
+    }
+    .event b { display:block;color:#33425a;font-size:9px;line-height:1.5; }
+    .event span { display:block;margin-top:3px;color:#9aa2af;font-size:8px; }
+    .footer {
+      position:absolute;right:26px;bottom:14px;color:#a0a8b5;font-size:8px;
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark"></span>CompanionCloud</div>
+      <div class="space-switch">
+        <div class="space-icon">家</div>
+        <div><b>我的陪伴空间</b><span>空间所有者 · 3 位成员</span></div>
+        <span class="space-chevron">▾</span>
+      </div>
+
+      <div class="nav-section">
+        <p>空间</p>
+        <div class="nav-item active"><span class="nav-icon"></span>总览</div>
+        <div class="nav-item"><span class="nav-icon"></span>我的伙伴<span class="nav-badge">4</span></div>
+      </div>
+      <div class="nav-section">
+        <p>伙伴资源</p>
+        <div class="nav-item"><span class="nav-icon"></span>人格库<span class="nav-badge">6</span></div>
+        <div class="nav-item"><span class="nav-icon"></span>知识库</div>
+        <div class="nav-item"><span class="nav-icon"></span>声音与音色</div>
+        <div class="nav-item"><span class="nav-icon"></span>通讯录</div>
+      </div>
+      <div class="nav-section">
+        <p>管理</p>
+        <div class="nav-item"><span class="nav-icon"></span>成员与权限</div>
+        <div class="nav-item"><span class="nav-icon"></span>空间设置</div>
+      </div>
+
+      <div class="sidebar-foot">
+        <div class="plan-card"><b>空间运行良好</b>本周可用性 99.98%，没有安全或连接异常。</div>
+        <div class="profile"><div class="avatar">林</div><div><b>林知远</b><span>空间所有者</span></div></div>
+      </div>
+    </aside>
+
+    <section class="main-shell">
+      <header class="topbar">
+        <div class="crumbs">我的陪伴空间 <span>/</span> <b>总览</b></div>
+        <div class="global-search">搜索伙伴、人格、对话或成员<span class="cmd">⌘ K</span></div>
+        <div class="top-action">◌</div>
+        <div class="top-action" style="position:relative">♢<span style="position:absolute;right:7px;top:7px;width:5px;height:5px;border-radius:50%;background:#ff9b72"></span></div>
+      </header>
+
+      <div class="content">
+        <div class="page-heading">
+          <div><h1>下午好，林先生</h1><p>11 月 28 日，星期五 · 今天有 3 个虚拟伙伴在线，没有需要处理的异常。</p></div>
+          <button class="primary">＋ 创建伙伴</button>
+        </div>
+
+        <div class="overview">
+          <div class="status-card">
+            <div class="status-chip"><i></i>一切顺利</div>
+            <h2>小满正在陪孩子听故事</h2>
+            <p>客厅音箱 · 温柔讲述模式 · 已连接 2 小时 18 分钟。知识库命中 3 次，当前对话状态良好。</p>
+            <div class="status-actions"><button class="primary" style="height:35px;box-shadow:none">查看当前对话</button><button class="soft-button">打开伙伴</button></div>
+            <div class="status-visual">
+              <div class="orbit"></div><div class="orb"></div>
+              <div class="voice-card"><b>更关注孩子的提问</b>最近一次命中「睡前故事」</div>
+            </div>
+          </div>
+          <div class="quick-card">
+            <div class="section-head"><b>快捷开始</b><span>自定义</span></div>
+            <div class="quick-list">
+              <div class="quick-item"><div class="quick-icon">＋</div><div><b>添加虚拟伙伴</b><span>接入终端、命名并分配人格</span></div><span class="plus">›</span></div>
+              <div class="quick-item"><div class="quick-icon">⌁</div><div><b>创建人格</b><span>设置性格、声音、记忆与能力</span></div><span class="plus">›</span></div>
+              <div class="quick-item"><div class="quick-icon">◎</div><div><b>邀请空间成员</b><span>与家人或同事一起管理</span></div><span class="plus">›</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="metrics">
+          <div class="metric"><span>虚拟伙伴</span><b>4</b><em>全部可用</em></div>
+          <div class="metric"><span>在线伙伴</span><b>3 / 4</b><em>1 个处于待机</em></div>
+          <div class="metric"><span>人格</span><b>6</b><em>4 个正在使用</em></div>
+          <div class="metric"><span>今日互动</span><b>128</b><em style="color:#4b8f7b">+18% 较昨日</em></div>
+        </div>
+
+        <div class="below">
+          <div>
+            <div class="section-title"><b>我的伙伴</b><span>查看全部 4 个</span></div>
+            <div class="companion-grid">
+              <div class="companion active">
+                <div class="companion-head"><div class="companion-orb"></div><div><div class="companion-name">小满</div><div class="companion-type">儿童故事人格</div></div></div>
+                <div class="state"><i></i>正在对话 · 客厅音箱</div>
+                <p>温柔耐心，会主动追问孩子的想法，也能记住喜欢的故事。</p>
+                <div class="tag-row"><span class="tag">睡前故事</span><span class="tag">知识库 2</span></div>
+                <div class="companion-foot"><span class="open">管理伙伴</span><span class="last">刚刚</span></div>
+              </div>
+              <div class="companion">
+                <div class="companion-head"><div class="companion-orb" style="background:linear-gradient(145deg,#ffe4d8,#ffb08a)"></div><div><div class="companion-name">阿禾</div><div class="companion-type">生活助手人格</div></div></div>
+                <div class="state"><i style="background:#e9b569"></i>待机 · 手机端</div>
+                <p>帮你记住日常，提醒重要的小事，也保留一点生活里的余裕。</p>
+                <div class="tag-row"><span class="tag">家庭日程</span><span class="tag">通讯录</span></div>
+                <div class="companion-foot"><span class="open">管理伙伴</span><span class="last">12 分钟前</span></div>
+              </div>
+              <div class="companion">
+                <div class="companion-head"><div class="companion-orb" style="background:linear-gradient(145deg,#e3e9ff,#aabfff)"></div><div><div class="companion-name">外婆的伙伴</div><div class="companion-type">长辈陪伴人格</div></div></div>
+                <div class="state"><i></i>在线 · 客厅</div>
+                <p>说话慢一点，多听一会儿，也会在需要时温和地提醒。</p>
+                <div class="tag-row"><span class="tag">慢速表达</span><span class="tag">亲情音色</span></div>
+                <div class="companion-foot"><span class="open">管理伙伴</span><span class="last">今天</span></div>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div class="section-title"><b>最近动态</b><span>全部</span></div>
+            <div class="activity">
+              <div class="timeline">
+                <div class="event"><div class="event-dot">◌</div><div><b>小满完成了 1 次睡前故事对话</b><span>2 分钟前 · 客厅音箱</span></div></div>
+                <div class="event"><div class="event-dot" style="background:#edf9f4;color:#37a985">⌁</div><div><b>「爷爷的伙伴」已重新上线</b><span>36 分钟前 · 自动恢复连接</span></div></div>
+                <div class="event"><div class="event-dot" style="background:#fff4ed;color:#dd8c61">◎</div><div><b>林女士加入了你的陪伴空间</b><span>今天 09:42 · 成员权限</span></div></div>
+                <div class="event"><div class="event-dot" style="background:#f2f5fa;color:#708099">▤</div><div><b>知识库新增 2 篇家庭故事</b><span>昨天 18:20 · 已同步</span></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="footer">© 2026 CompanionCloud · 基于 xiaozhi-esp32-server 构建 · MIT</div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
