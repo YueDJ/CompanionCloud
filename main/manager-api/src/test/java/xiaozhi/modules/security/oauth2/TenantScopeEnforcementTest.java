@@ -37,6 +37,18 @@ class TenantScopeEnforcementTest {
     }
 
     @Test
+    void servletContextPathIsRemovedBeforeScopeClassification() {
+        Oauth2Filter filter = new Oauth2Filter(mock(TenantScopeService.class));
+        MockHttpServletRequest authRequest = new MockHttpServletRequest("GET", "/xiaozhi/auth/context");
+        authRequest.setContextPath("/xiaozhi");
+        MockHttpServletRequest contentRequest = new MockHttpServletRequest("GET", "/xiaozhi/agent/list");
+        contentRequest.setContextPath("/xiaozhi");
+
+        assertFalse(filter.requiresTenantScope(authRequest));
+        assertTrue(filter.requiresTenantScope(contentRequest));
+    }
+
+    @Test
     void platformScopeDoesNotGrantOrdinaryMemberAdministration() {
         TenantScopeService scopeService = mock(TenantScopeService.class);
         TenantScopeVO scope = new TenantScopeVO();
