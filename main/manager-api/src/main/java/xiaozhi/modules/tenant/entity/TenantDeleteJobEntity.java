@@ -16,6 +16,7 @@ public class TenantDeleteJobEntity {
     public static final String RETRY = "retry";
     public static final String COMPLETED = "completed";
     public static final String FAILED = "failed";
+    public static final String REJECTED = "rejected";
 
     @TableId(type = IdType.ASSIGN_ID)
     private Long id;

@@ -14,6 +14,8 @@ public interface TenantDeletionService {
 
     void approve(String tenantId);
 
+    void reject(String tenantId, String reason);
+
     void platformRequest(String tenantId);
 
     void retry(Long jobId);

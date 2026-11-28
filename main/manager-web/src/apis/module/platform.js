@@ -40,6 +40,7 @@ export default {
   enterTenant: (tenantId, callback, failCallback) => request(`/platform/tenants/${tenantId}/enter`, 'POST', null, callback, failCallback),
   deleteTenant: (tenantId, callback, failCallback) => request(`/platform/tenants/${tenantId}`, 'DELETE', null, callback, failCallback),
   approveDelete: (tenantId, callback, failCallback) => request(`/platform/tenants/${tenantId}/delete/approve`, 'POST', null, callback, failCallback),
+  rejectDelete: (tenantId, reason, callback, failCallback) => request(`/platform/tenants/${tenantId}/delete/reject`, 'POST', { reason }, callback, failCallback),
   deleteJobs: (callback, failCallback) => request('/platform/delete-jobs', 'GET', null, callback, failCallback),
   retryDelete: (jobId, callback, failCallback) => request(`/platform/delete-jobs/${jobId}/retry`, 'POST', null, callback, failCallback),
   auditLogs: (params, callback, failCallback) => {

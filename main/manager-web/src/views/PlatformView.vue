@@ -75,6 +75,7 @@
                     <el-dropdown-item v-if="row.status === 1" command="suspend">停用空间</el-dropdown-item>
                     <el-dropdown-item v-if="row.status === 0" command="restore">恢复空间</el-dropdown-item>
                     <el-dropdown-item v-if="row.status === 2" command="approve">立即审批删除</el-dropdown-item>
+                    <el-dropdown-item v-if="row.status === 2" command="reject">驳回删除申请</el-dropdown-item>
                     <el-dropdown-item command="delete" divided>删除空间</el-dropdown-item>
                   </el-dropdown-menu>
                 </el-dropdown>
@@ -227,14 +228,29 @@ export default {
     }
   },
   mounted() {
-    if (this.$store.state.tenantScope?.scopeId) {
-      Api.auth.logoutScope(() => {
-        this.$store.commit('clearTenantContext')
-      })
-    }
-    this.loadAll()
+    this.refreshContextAndLoad()
   },
   methods: {
+    refreshContextAndLoad() {
+      const finish = () => this.loadAll()
+      Api.auth.getContext(({ data }) => {
+        if (data.code !== 0 || !data.data) {
+          finish()
+          return
+        }
+        this.$store.commit('setAuthContext', data.data)
+        if (!data.data.currentScope?.scopeId) {
+          this.$store.commit('clearTenantContext')
+          finish()
+          return
+        }
+        const logout = () => {
+          this.$store.commit('clearTenantContext')
+          finish()
+        }
+        Api.auth.logoutScope(logout, logout)
+      }, finish)
+    },
     returnToMySpace() {
       const memberships = this.$store.state.authContext.memberships || []
       const finish = () => {
@@ -373,6 +389,9 @@ export default {
       } else if (command === 'approve') {
         this.$confirm(`立即结束「${row.name}」的冷静期并开始删除？`, '审批删除', { type: 'warning' })
           .then(() => Api.platform.approveDelete(row.id, this.afterMutation))
+      } else if (command === 'reject') {
+        this.$confirm(`驳回「${row.name}」的删除申请并恢复空间？`, '驳回删除申请', { type: 'warning' })
+          .then(() => Api.platform.rejectDelete(row.id, '平台驳回删除申请', this.afterMutation))
       } else if (command === 'delete') {
         this.$confirm(`这将对「${row.name}」创建可重试的异步删除任务。`, '删除空间', { type: 'error', confirmButtonText: '创建删除任务' })
           .then(() => Api.platform.deleteTenant(row.id, this.afterMutation))
@@ -406,8 +425,11 @@ export default {
       Api.platform.restoreAdmin(row.userId, this.afterMutation)
     },
     copyInvite() {
-      const url = `${window.location.origin}${this.invitePath}`
-      if (navigator.clipboard) navigator.clipboard.writeText(url)
+      const url = new URL(window.location.href)
+      url.hash = this.invitePath
+      url.search = ''
+      const inviteUrl = url.toString()
+      if (navigator.clipboard) navigator.clipboard.writeText(inviteUrl)
       this.$message.success('激活链接已复制')
     }
   }
