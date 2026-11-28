@@ -21,7 +21,11 @@
         <i class="el-icon-arrow-right"></i>
       </button>
 
-      <nav class="app-nav" aria-label="主导航">
+      <nav
+        class="app-nav"
+        :class="{ 'platform-admin-nav': !navigationCapabilities.showSpaceNavigation }"
+        aria-label="主导航"
+      >
         <section v-if="primaryNavigation.length" class="nav-group">
           <button
             v-for="item in primaryNavigation"
@@ -626,6 +630,10 @@ export default {
 .app-nav {
   width: 100%;
   padding: 0;
+}
+
+.app-nav.platform-admin-nav {
+  margin-top: 30px;
 }
 
 .nav-group {
