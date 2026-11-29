@@ -32,6 +32,28 @@ services:
     networks:
       - companioncloud
 
+  companioncloud-server:
+    build:
+      context: .
+      dockerfile: Dockerfile-server
+    image: companioncloud-server:local
+    container_name: companioncloud-server
+    restart: unless-stopped
+    profiles:
+      - device-server
+    depends_on:
+      companioncloud-web:
+        condition: service_started
+    ports:
+      - "18000:8000"
+      - "18003:8003"
+    environment:
+      TZ: Asia/Shanghai
+    volumes:
+      - ./main/xiaozhi-server/data:/opt/xiaozhi-esp32-server/data
+    networks:
+      - companioncloud
+
   companioncloud-db:
     image: mysql:8.4
     container_name: companioncloud-db

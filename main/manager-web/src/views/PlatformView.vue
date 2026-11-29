@@ -234,7 +234,7 @@
 <script>
 import Api from '@/apis/api'
 import UserCandidateSelect from '@/components/UserCandidateSelect.vue'
-import { buildInviteUrl } from '@/utils/inviteLink'
+import { buildInviteUrl, copyText } from '@/utils/inviteLink'
 
 export default {
   name: 'PlatformView',
@@ -386,7 +386,11 @@ export default {
         this.submitting = false
         if (data.code !== 0) return
         this.createVisible = false
-        this.invitePath = data.data.ownerInvitation.invitePath
+        this.invitePath = buildInviteUrl(
+          data.data.ownerInvitation.invitePath,
+          window.location.origin,
+          process.env.VUE_APP_PUBLIC_PATH || '/'
+        )
         this.inviteVisible = true
         this.loadAll()
       }, (err) => { this.submitting = false; this.$message.error(err?.data?.msg || '创建失败') })
@@ -484,7 +488,11 @@ export default {
         this.submitting = false
         if (data.code === 0) {
           this.ownerInviteVisible = false
-          this.invitePath = data.data.invitePath
+          this.invitePath = buildInviteUrl(
+            data.data.invitePath,
+            window.location.origin,
+            process.env.VUE_APP_PUBLIC_PATH || '/'
+          )
           this.inviteVisible = true
         }
       }, (err) => {
@@ -556,13 +564,10 @@ export default {
       Api.platform.restoreAdmin(row.userId, this.afterMutation)
     },
     copyInvite() {
-      const inviteUrl = buildInviteUrl(
-        this.invitePath,
-        window.location.origin,
-        process.env.VUE_APP_PUBLIC_PATH || '/'
-      )
-      if (navigator.clipboard) navigator.clipboard.writeText(inviteUrl)
-      this.$message.success('激活链接已复制')
+      copyText(this.invitePath).then(ok => {
+        if (ok) this.$message.success('激活链接已复制')
+        else this.$message.error('复制失败，请手动选中链接复制')
+      })
     }
   }
 }

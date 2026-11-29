@@ -184,7 +184,7 @@ import { mapState } from 'vuex'
 import Api from '@/apis/api'
 import UserCandidateSelect from '@/components/UserCandidateSelect.vue'
 import { requestMembers } from '@/utils/partners'
-import { buildInviteUrl } from '@/utils/inviteLink'
+import { buildInviteUrl, copyText } from '@/utils/inviteLink'
 
 export default {
   name: 'MembersView',
@@ -308,8 +308,10 @@ export default {
       )
     },
     copyInvite() {
-      if (navigator.clipboard) navigator.clipboard.writeText(this.invitePath)
-      this.$message.success('邀请链接已复制')
+      copyText(this.invitePath).then(ok => {
+        if (ok) this.$message.success('邀请链接已复制')
+        else this.$message.error('复制失败，请手动选中链接复制')
+      })
     },
     resendInvite(invite) {
       this.$confirm(
@@ -339,8 +341,10 @@ export default {
       })
     },
     copyResendInvite() {
-      if (navigator.clipboard) navigator.clipboard.writeText(this.resendInvitePath)
-      this.$message.success('邀请链接已复制')
+      copyText(this.resendInvitePath).then(ok => {
+        if (ok) this.$message.success('邀请链接已复制')
+        else this.$message.error('复制失败，请手动选中链接复制')
+      })
     },
     revokeInvite(invite) {
       Api.tenant.revokeInvitation(invite.id, ({ data }) => {
