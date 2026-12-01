@@ -260,7 +260,6 @@ public interface ErrorCode {
     // 替换词相关错误码
     int CORRECT_WORD_FILE_NAME_EXISTS = 10203; // 文件名已存在
     int FILE_SIZE_OVER_LIMIT = 10204; // 文件大小超过限制
-
     // 租户相关错误码
     int TENANT_NOT_ASSIGNED = 10205; // 当前用户未分配租户
     int TENANT_NOT_FOUND = 10206; // 租户不存在或已停用
@@ -283,4 +282,6 @@ public interface ErrorCode {
     int TENANT_DEVICE_QUOTA_BELOW_USAGE = 10223; // 伙伴配额不能低于当前使用量
     int MODEL_NOT_SPACE_SELECTABLE = 10224; // 该模型类型不能开放给空间使用者选择
     int MODEL_SPACE_DISPLAY_NAME_REQUIRED = 10225; // 向空间开放模型前必须设置展示名称
+
+    int PARAM_VALIDATE_FAILED = 10226; // 参数校验失败（数量超限、文档归属无法确认）
 }
