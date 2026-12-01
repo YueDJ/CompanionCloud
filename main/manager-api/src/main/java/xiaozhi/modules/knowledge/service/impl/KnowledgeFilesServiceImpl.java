@@ -2,6 +2,7 @@ package xiaozhi.modules.knowledge.service.impl;
 
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -26,6 +27,7 @@ import lombok.extern.slf4j.Slf4j;
 import xiaozhi.common.exception.ErrorCode;
 import org.springframework.util.CollectionUtils;
 import xiaozhi.common.exception.RenException;
+import xiaozhi.modules.knowledge.dto.KnowledgeBaseDTO;
 import xiaozhi.modules.knowledge.dto.KnowledgeFilesDTO;
 import xiaozhi.modules.knowledge.dto.document.ChunkDTO;
 import xiaozhi.modules.knowledge.dto.document.RetrievalDTO;
@@ -718,6 +720,28 @@ public class KnowledgeFilesServiceImpl extends BaseServiceImpl<DocumentDao, Docu
         }
     }
 
+    private Map<String, Object> getRetrievalConfig(List<String> datasetIds) {
+        // 租户隔离：getByDatasetIdList 的查询由租户拦截器限定在当前租户内，
+        // 跨租户或不存在的数据集不会返回，从而在下方判据中拒绝。
+        Map<String, String> datasetModels = new HashMap<>();
+        for (KnowledgeBaseDTO dataset : knowledgeBaseService.getByDatasetIdList(datasetIds)) {
+            datasetModels.put(dataset.getDatasetId(), dataset.getRagModelId());
+        }
+        if (!datasetModels.keySet().containsAll(datasetIds)) {
+            throw new RenException(ErrorCode.NO_PERMISSION);
+        }
+
+        String modelId = datasetModels.get(datasetIds.get(0));
+        if (StringUtils.isBlank(modelId)) {
+            throw new RenException(ErrorCode.RAG_CONFIG_NOT_FOUND);
+        }
+        // 一次检索只使用一份服务端配置，每个知识库都必须属于该配置。
+        if (datasetIds.stream().anyMatch(id -> !modelId.equals(datasetModels.get(id)))) {
+            throw new RenException(ErrorCode.PARAMS_GET_ERROR);
+        }
+        return knowledgeBaseService.getRAGConfig(modelId);
+    }
+
     @Override
     public RetrievalDTO.ResultVO retrievalTest(RetrievalDTO.TestReq req) {
         if (CollectionUtils.isEmpty(req.getDatasetIds())) {
@@ -728,7 +752,7 @@ public class KnowledgeFilesServiceImpl extends BaseServiceImpl<DocumentDao, Docu
         knowledgeBaseService.requireDatasetsAccessible(req.getDatasetIds());
 
         try {
-            Map<String, Object> ragConfig = knowledgeBaseService.getRAGConfigByDatasetId(req.getDatasetIds().get(0));
+            Map<String, Object> ragConfig = getRetrievalConfig(req.getDatasetIds());
             KnowledgeBaseAdapter adapter = KnowledgeBaseAdapterFactory.getAdapter(extractAdapterType(ragConfig),
                     ragConfig);
 

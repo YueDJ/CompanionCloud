@@ -14,8 +14,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.AllArgsConstructor;
-import xiaozhi.common.exception.ErrorCode;
-import xiaozhi.common.exception.RenException;
 import xiaozhi.common.page.PageData;
 import xiaozhi.common.utils.Result;
 import xiaozhi.modules.knowledge.dto.KnowledgeBaseDTO;
@@ -25,7 +23,6 @@ import xiaozhi.modules.knowledge.dto.document.DocumentDTO;
 import xiaozhi.modules.knowledge.dto.document.RetrievalDTO;
 import xiaozhi.modules.knowledge.service.KnowledgeBaseService;
 import xiaozhi.modules.knowledge.service.KnowledgeFilesService;
-import xiaozhi.modules.security.user.SecurityUser;
 import xiaozhi.modules.tenant.service.TenantAccessGuard;
 
 @AllArgsConstructor
@@ -43,10 +40,11 @@ public class KnowledgeFilesController {
      * 
      * @param datasetId 知识库ID
      */
-    private void validateKnowledgeBasePermission(String datasetId) {
-        // 获取知识库信息
+    private KnowledgeBaseDTO validateKnowledgeBasePermission(String datasetId) {
+        // 获取知识库信息：tenant_id 由租户拦截器自动注入，跨租户数据查不到
         KnowledgeBaseDTO knowledgeBase = knowledgeBaseService.getByDatasetId(datasetId);
         tenantAccessGuard.requireMember();
+        return knowledgeBase;
     }
 
     @GetMapping("/documents")
@@ -195,11 +193,10 @@ public class KnowledgeFilesController {
             @RequestBody RetrievalDTO.TestReq req) {
 
         // 验证知识库权限
-        validateKnowledgeBasePermission(datasetId);
+        KnowledgeBaseDTO pathDataset = validateKnowledgeBasePermission(datasetId);
 
-        // 业务下沉逻辑：如果未指定知识库ID，则设为当前路径中的 datasetId
         if (req.getDatasetIds() == null || req.getDatasetIds().isEmpty()) {
-            req.setDatasetIds(java.util.Arrays.asList(datasetId));
+            req.setDatasetIds(List.of(pathDataset.getDatasetId()));
         }
 
         // [Reinforce] 强管控分页参数，防止 RAGFlow 端出现 Negative Slicing 报错
