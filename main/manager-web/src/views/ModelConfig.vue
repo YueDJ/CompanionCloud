@@ -93,6 +93,14 @@
                 prop="modelName"
                 align="center"
               ></el-table-column>
+              <el-table-column :label="$t('modelConfig.testStatus')" align="center" width="90">
+                <template slot-scope="scope">
+                  <span :class="['test-led', scope.row.lastTestStatus || 'none']"></span>
+                  <span :class="['test-led-label', scope.row.lastTestStatus || 'none']">
+                    {{ $t("modelConfig.test.state." + (scope.row.lastTestStatus || "none")) }}
+                  </span>
+                </template>
+              </el-table-column>
               <el-table-column :label="$t('modelConfig.provider')" align="center">
                 <template slot-scope="scope">
                   {{ scope.row.configJson.type || $t("modelConfig.unknown") }}
@@ -188,6 +196,15 @@
               >
                 <template slot-scope="scope">
                   <el-button
+                    v-if="activeTab !== 'slm'"
+                    type="text"
+                    size="mini"
+                    @click="openTest(scope.row)"
+                    class="test-btn"
+                  >
+                    {{ $t("modelConfig.test.test") }}
+                  </el-button>
+                  <el-button
                     type="text"
                     size="mini"
                     @click="editModel(scope.row)"
@@ -264,6 +281,14 @@
         :visible.sync="addDialogVisible"
         @confirm="handleAddConfirm"
       />
+      <ModelTestDialog
+        :visible.sync="testDialogVisible"
+        :modelId="testModel.id"
+        :modelName="testModel.modelName"
+        :modelType="activeTab"
+        @success="onTestSuccess"
+        @finished="onTestSuccess"
+      />
     </div>
     <el-footer>
       <version-footer />
@@ -276,12 +301,13 @@ import Api from "@/apis/api";
 import AddModelDialog from "@/components/AddModelDialog.vue";
 import HeaderBar from "@/components/HeaderBar.vue";
 import ModelEditDialog from "@/components/ModelEditDialog.vue";
+import ModelTestDialog from "@/components/ModelTestDialog.vue";
 import TtsModel from "@/components/TtsModel.vue";
 import CustomPagination from "@/components/CustomPagination.vue";
 import CustomButton from "@/components/CustomButton.vue";
 import VersionFooter from "@/components/VersionFooter.vue";
 export default {
-  components: { HeaderBar, ModelEditDialog, TtsModel, AddModelDialog, VersionFooter, CustomPagination, CustomButton },
+  components: { HeaderBar, ModelEditDialog, ModelTestDialog, TtsModel, AddModelDialog, VersionFooter, CustomPagination, CustomButton },
   data() {
     return {
       addDialogVisible: false,
@@ -300,6 +326,8 @@ export default {
       isAllSelected: false,
       loading: false,
       selectedModelConfig: {},
+      testDialogVisible: false,
+      testModel: {},
     };
   },
 
@@ -330,6 +358,12 @@ export default {
     },
   },
 
+  watch: {
+    testDialogVisible(val) {
+      if (!val) this.loadData();
+    },
+  },
+
   methods: {
     // 更新选择列表头翻译文本
     updateSelectionHeaderText() {
@@ -347,6 +381,14 @@ export default {
       this.selectedTtsModelId = row.id;
       this.selectedModelConfig = row;
       this.ttsDialogVisible = true;
+    },
+    openTest(row) {
+      this.testModel = row;
+      row.lastTestStatus = "running";
+      this.testDialogVisible = true;
+    },
+    onTestSuccess() {
+      this.loadData();
     },
     headerCellClassName({ column, columnIndex }) {
       if (columnIndex === 0) {
@@ -1055,4 +1097,15 @@ export default {
   font-size: 14px;
   margin-top: 8px;
 }
+
+.test-led { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: middle; box-shadow: 0 0 0 3px rgba(0,0,0,.04); }
+.test-led.none { background: #c8ced8; }
+.test-led.pass { background: #39b89a; box-shadow: 0 0 0 3px rgba(57,184,154,.16); }
+.test-led.fail { background: #fd5b63; box-shadow: 0 0 0 3px rgba(253,91,99,.16); }
+.test-led.running { background: #5778ff; animation: test-led-blink 1s infinite; }
+.test-led-label { font-size: 12px; color: #7f8b9f; }
+.test-led-label.pass { color: #238269; }
+.test-led-label.fail { color: #e05050; }
+@keyframes test-led-blink { 50% { opacity: .35; } }
+.test-btn { margin: 0 8px; color: #5778ff !important; font-weight: 600; }
 </style>

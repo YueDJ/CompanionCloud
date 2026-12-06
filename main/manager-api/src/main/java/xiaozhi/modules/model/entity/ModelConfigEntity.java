@@ -53,6 +53,12 @@ public class ModelConfigEntity {
     @Schema(description = "排序")
     private Integer sort;
 
+    @Schema(description = "最近测试状态(none/pass/fail)")
+    private String lastTestStatus;
+
+    @Schema(description = "最近测试时间")
+    private Date lastTestTime;
+
     @Schema(description = "更新者")
     @TableField(fill = FieldFill.UPDATE)
     private Long updater;

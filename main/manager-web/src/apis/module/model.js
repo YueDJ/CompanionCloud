@@ -468,6 +468,31 @@ export default {
     request.send()
   },
 
+  // 测试模型连通性：约定 45s 超时；httpRequest 暂不支持 per-request timeout，此处不改全局默认
+  testModel(id, payload) {
+    return new Promise((resolve, reject) => {
+      RequestService.sendRequest()
+        .url(`${getServiceUrl()}/platform/models/test/${id}`)
+        .method('POST')
+        .data({
+          text: payload && payload.text ? payload.text : '',
+          imageBase64: payload && payload.imageBase64 ? payload.imageBase64 : '',
+          audioBase64: payload && payload.audioBase64 ? payload.audioBase64 : ''
+        })
+        .success((res) => {
+          RequestService.clearRequestTime()
+          resolve(res && res.data && res.data.data)
+        })
+        .fail((res) => {
+          RequestService.clearRequestTime()
+          reject({ message: (res && res.data && res.data.msg) || '' })
+        })
+        .networkFail((err) => {
+          reject({ message: (err && err.msg) || '' })
+        })
+        .send()
+    })
+  },
   // 获取RAG模型列表
   getRAGModels(callback) {
     RequestService.sendRequest()

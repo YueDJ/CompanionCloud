@@ -214,8 +214,13 @@ class ConnectionHandler:
                 self.client_ip = real_ip.split(",")[0].strip()
             else:
                 self.client_ip = ws.remote_address[0]
+            sensitive_headers = {"authorization", "proxy-authorization", "cookie"}
+            safe_headers = {
+                key: ("***" if key.lower() in sensitive_headers else value)
+                for key, value in self.headers.items()
+            }
             self.logger.bind(tag=TAG).info(
-                f"{self.client_ip} conn - Headers: {self.headers}"
+                f"{self.client_ip} conn - Headers: {safe_headers}"
             )
 
             self.device_id = self.headers.get("device-id", None)

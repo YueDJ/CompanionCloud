@@ -24,8 +24,14 @@ class TextMessageProcessor:
             if isinstance(msg_json, dict):
                 message_type = msg_json.get("type")
 
-                # 记录日志
-                conn.logger.bind(tag=TAG).info(f"收到{message_type}消息：{message}")
+                # 模型测试消息只记录 action/requestId，禁止记录配置或密钥原文
+                if msg_json.get("action") == "model_test":
+                    request_id = (msg_json.get("content") or {}).get("requestId", "")
+                    conn.logger.bind(tag=TAG).info(
+                        f"收到model_test消息：action=model_test requestId={request_id}"
+                    )
+                else:
+                    conn.logger.bind(tag=TAG).info(f"收到{message_type}消息：{message}")
 
                 # 获取并执行处理器
                 handler = self.registry.get_handler(message_type)

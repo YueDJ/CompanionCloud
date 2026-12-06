@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
+import cn.hutool.json.JSONArray;
 import cn.hutool.json.JSONObject;
 
 class SensitiveDataUtilsTest {
@@ -79,5 +80,73 @@ class SensitiveDataUtilsTest {
     @Test
     void maskSensitiveFields_returns_null_when_input_is_null() {
         assertNull(SensitiveDataUtils.maskSensitiveFields(null));
+    }
+
+    @Test
+    void allTwelveSensitiveKeysAreRecognized() {
+        String[] keys = { "api_key", "personal_access_token", "access_token", "token", "secret",
+                "access_key_secret", "secret_key", "secret_id", "api_secret", "authorization",
+                "private_key", "app_secret" };
+        for (String key : keys) {
+            assertTrue(SensitiveDataUtils.isSensitiveField(key), key);
+            assertTrue(SensitiveDataUtils.isSensitiveField(key.toUpperCase()), key);
+        }
+    }
+
+    @Test
+    void allMaskMarkersAreRecognized() {
+        assertTrue(SensitiveDataUtils.isMaskedValue("***"));
+        assertTrue(SensitiveDataUtils.isMaskedValue("****"));
+        assertTrue(SensitiveDataUtils.isMaskedValue("******"));
+        assertTrue(SensitiveDataUtils.isMaskedValue("你的密钥"));
+        assertTrue(SensitiveDataUtils.isMaskedValue("••••••"));
+    }
+
+    @Test
+    void mergeSensitiveFieldsRestoresMaskedValuesAndKeepsNewValues() {
+        JSONObject original = new JSONObject();
+        original.set("api_key", "real-key");
+        original.set("name", "old");
+        JSONObject updated = new JSONObject();
+        updated.set("api_key", "ab****yz");
+        updated.set("app_secret", "new-secret");
+        updated.set("name", "new");
+
+        JSONObject merged = SensitiveDataUtils.mergeSensitiveFields(original, updated);
+
+        assertEquals("real-key", merged.get("api_key"));
+        assertEquals("new-secret", merged.get("app_secret"));
+        assertEquals("new", merged.get("name"));
+    }
+
+    @Test
+    void mergeSensitiveFieldsRestoresNestedMaskedValues() {
+        JSONObject original = new JSONObject();
+        JSONObject originalNested = new JSONObject();
+        originalNested.set("secret_id", "real-id");
+        original.set("nested", originalNested);
+
+        JSONObject updated = new JSONObject();
+        JSONObject updatedNested = new JSONObject();
+        updatedNested.set("secret_id", "******");
+        updated.set("nested", updatedNested);
+
+        JSONObject merged = SensitiveDataUtils.mergeSensitiveFields(original, updated);
+        assertEquals("real-id", ((JSONObject) merged.get("nested")).get("secret_id"));
+    }
+
+    @Test
+    void maskSensitiveFieldsHandlesJsonArrays() {
+        JSONObject source = new JSONObject();
+        JSONArray items = new JSONArray();
+        JSONObject item = new JSONObject();
+        item.set("api_secret", "verysecretvalue");
+        items.add(item);
+        source.set("items", items);
+
+        JSONObject masked = SensitiveDataUtils.maskSensitiveFields(source);
+        JSONArray maskedItems = (JSONArray) masked.get("items");
+        String value = (String) ((JSONObject) maskedItems.get(0)).get("api_secret");
+        assertTrue(value.contains("****"));
     }
 }

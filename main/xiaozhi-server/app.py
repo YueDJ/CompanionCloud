@@ -1,3 +1,4 @@
+import os
 import sys
 import uuid
 import signal
@@ -71,6 +72,11 @@ async def main():
     # 启动全局GC管理器（5分钟清理一次）
     gc_manager = get_gc_manager(interval_seconds=300)
     await gc_manager.start()
+
+    # provider 工厂使用相对路径；从非项目根目录启动时先切回根目录
+    project_root = os.path.dirname(os.path.abspath(__file__))
+    if os.getcwd() != project_root:
+        os.chdir(project_root)
 
     # 启动 WebSocket 服务器
     ws_server = WebSocketServer(config)

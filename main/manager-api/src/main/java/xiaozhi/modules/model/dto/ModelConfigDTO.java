@@ -2,6 +2,7 @@ package xiaozhi.modules.model.dto;
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.util.Date;
 
 import cn.hutool.json.JSONObject;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -49,4 +50,10 @@ public class ModelConfigDTO implements Serializable {
 
     @Schema(description = "排序")
     private Integer sort;
+
+    @Schema(description = "最近测试状态(none/pass/fail)")
+    private String lastTestStatus;
+
+    @Schema(description = "最近测试时间")
+    private Date lastTestTime;
 }

@@ -570,6 +570,11 @@ def filter_sensitive_info(config: dict) -> dict:
         "secret",
         "access_key_secret",
         "secret_key",
+        "secret_id",
+        "api_secret",
+        "authorization",
+        "private_key",
+        "app_secret",
     ]
 
     def _filter_dict(d: dict) -> dict:

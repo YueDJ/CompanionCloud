@@ -8,6 +8,7 @@ import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
 
+import cn.hutool.json.JSONArray;
 import cn.hutool.json.JSONObject;
 
 /**
@@ -18,7 +19,10 @@ public class SensitiveDataUtils {
     // 敏感字段列表
     private static final Set<String> SENSITIVE_FIELDS = new HashSet<>(Arrays.asList(
             "api_key", "personal_access_token", "access_token", "token",
-            "secret", "access_key_secret", "secret_key"));
+            "secret", "access_key_secret", "secret_key", "secret_id",
+            "api_secret", "authorization", "private_key", "app_secret"));
+
+    private static final String[] MASK_MARKERS = { "******", "****", "***", "你的", "••••" };
 
     /**
      * 检查字段是否为敏感字段
@@ -57,8 +61,12 @@ public class SensitiveDataUtils {
         if (StringUtils.isBlank(value)) {
             return false;
         }
-        // 掩码值至少包含4个连续的*
-        return value.contains("****");
+        for (String marker : MASK_MARKERS) {
+            if (value.contains(marker)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -78,11 +86,59 @@ public class SensitiveDataUtils {
                 result.set(key, maskMiddle((String) value));
             } else if (value instanceof JSONObject) {
                 result.set(key, maskSensitiveFields((JSONObject) value));
+            } else if (value instanceof JSONArray) {
+                result.set(key, maskSensitiveFields((JSONArray) value));
             } else {
                 result.set(key, value);
             }
         }
 
+        return result;
+    }
+
+    /**
+     * 递归处理JSONArray中的敏感字段
+     */
+    public static JSONArray maskSensitiveFields(JSONArray jsonArray) {
+        if (jsonArray == null) {
+            return null;
+        }
+        JSONArray result = new JSONArray();
+        for (int i = 0; i < jsonArray.size(); i++) {
+            Object value = jsonArray.get(i);
+            if (value instanceof JSONObject) {
+                result.add(maskSensitiveFields((JSONObject) value));
+            } else if (value instanceof JSONArray) {
+                result.add(maskSensitiveFields((JSONArray) value));
+            } else {
+                result.add(value);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * 合并配置：敏感字段为掩码时用库中原值回填，新输入则直接采用。
+     */
+    public static JSONObject mergeSensitiveFields(JSONObject original, JSONObject updated) {
+        if (updated == null) {
+            return original == null ? new JSONObject() : original;
+        }
+        JSONObject result = new JSONObject();
+        for (String key : updated.keySet()) {
+            Object value = updated.get(key);
+            if (isSensitiveField(key) && isMaskedValue(value instanceof String ? (String) value : null)
+                    && original != null && original.get(key) != null) {
+                result.set(key, original.get(key));
+            } else if (value instanceof JSONObject) {
+                Object originalChild = original == null ? null : original.get(key);
+                result.set(key, mergeSensitiveFields(
+                        originalChild instanceof JSONObject ? (JSONObject) originalChild : null,
+                        (JSONObject) value));
+            } else {
+                result.set(key, value);
+            }
+        }
         return result;
     }
 
@@ -98,14 +154,12 @@ public class SensitiveDataUtils {
             return false;
         }
 
-        // 提取并比较特定敏感字段
-        return compareSpecificSensitiveFields(original, updated, "api_key") &&
-                compareSpecificSensitiveFields(original, updated, "personal_access_token") &&
-                compareSpecificSensitiveFields(original, updated, "access_token") &&
-                compareSpecificSensitiveFields(original, updated, "token") &&
-                compareSpecificSensitiveFields(original, updated, "secret") &&
-                compareSpecificSensitiveFields(original, updated, "access_key_secret") &&
-                compareSpecificSensitiveFields(original, updated, "secret_key");
+        for (String field : SENSITIVE_FIELDS) {
+            if (!compareSpecificSensitiveFields(original, updated, field)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

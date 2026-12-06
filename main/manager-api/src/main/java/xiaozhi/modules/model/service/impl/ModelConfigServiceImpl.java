@@ -297,6 +297,9 @@ public class ModelConfigServiceImpl extends BaseServiceImpl<ModelConfigDao, Mode
                     if (entity.getConfigJson() != null) {
                         entity.setConfigJson(maskSensitiveFields(entity.getConfigJson()));
                     }
+                    if (org.apache.commons.lang3.StringUtils.isBlank(entity.getLastTestStatus())) {
+                        entity.setLastTestStatus("none");
+                    }
                 }
             }
         }
