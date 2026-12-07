@@ -193,15 +193,16 @@ public class DeviceServiceImpl extends BaseServiceImpl<DeviceDao, DeviceEntity> 
     /**
      * 获取设备在线数据
      */
+    /**
+     *  MQTT 网关未部署时，用设备最近连接时间估算在线状态的时间窗口。
+     *  30 分钟足以覆盖一次正常会话；超过则视为离线。
+     */
+    private static final long ONLINE_FALLBACK_WINDOW_MS = 30L * 60 * 1000;
+
     @Override
     public String getDeviceOnlineData(String agentId) {
         // 从系统参数中获取MQTT网关地址
         String mqttGatewayUrl = sysParamsService.getValue("server.mqtt_manager_api", true);
-        if (StringUtils.isBlank(mqttGatewayUrl) || "null".equals(mqttGatewayUrl)) {
-            return "";
-        }
-        // 构建完整的URL
-        String url = StrUtil.format("http://{}/api/devices/status", mqttGatewayUrl);
 
         // 获取当前用户的设备列表
         UserDetail user = SecurityUser.getUser();
@@ -214,16 +215,53 @@ public class DeviceServiceImpl extends BaseServiceImpl<DeviceDao, DeviceEntity> 
             return StrUtil.format("{}@@@{}@@@{}", groupId, macAddress, macAddress);
         }).collect(Collectors.toSet());
 
-        // 构建请求入参
+        // MQTT 网关未配置：回退到 last_connected_at 估算。
+        // 否则前端拿不到任何状态，会把所有设备一律标记为离线。
+        if (StringUtils.isBlank(mqttGatewayUrl) || "null".equals(mqttGatewayUrl)) {
+            return buildFallbackOnlineData(devices);
+        }
+
+        if (CollUtil.isEmpty(deviceIds)) {
+            return "{}";
+        }
+
+        // 构建完整的URL
+        String url = StrUtil.format("http://{}/api/devices/status", mqttGatewayUrl);
         Map<String, Set<String>> params = MapUtil
                 .builder(new HashMap<String, Set<String>>())
                 .put("clientIds", deviceIds).build();
+        return postToMqttGateway(url, params);
+    }
 
-        if (CollUtil.isNotEmpty(deviceIds)) {
-            return postToMqttGateway(url, params);
+    /**
+     * 无 MQTT 网关时的在线状态回退。
+     *
+     * 返回结构与 MQTT 网关一致：{clientId: {isAlive, exists}}，
+     * 前端 partners.js 直接按这个结构取 isAlive，无需改动前端。
+     */
+    private String buildFallbackOnlineData(List<DeviceEntity> devices) {
+        if (CollUtil.isEmpty(devices)) {
+            return "{}";
         }
-        // 返回响应
-        return "";
+        long now = System.currentTimeMillis();
+        Map<String, Object> status = new HashMap<>();
+        for (DeviceEntity device : devices) {
+            String macAddress = Optional.ofNullable(device.getMacAddress())
+                    .orElse("unknown").replace(":", "_");
+            String groupId = Optional.ofNullable(device.getBoard())
+                    .orElse("GID_default").replace(":", "_");
+            String clientId = StrUtil.format("{}@@@{}@@@{}", groupId, macAddress, macAddress);
+
+            Date lastConnectedAt = device.getLastConnectedAt();
+            boolean alive = lastConnectedAt != null
+                    && (now - lastConnectedAt.getTime()) <= ONLINE_FALLBACK_WINDOW_MS;
+
+            status.put(clientId, MapUtil.builder(new HashMap<String, Object>())
+                    .put("isAlive", alive)
+                    .put("exists", true)
+                    .build());
+        }
+        return JSONUtil.toJsonStr(status);
     }
 
     @Override
