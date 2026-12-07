@@ -23,6 +23,7 @@ from core.diagnostics.sample_data import (
     AudioFormatError,
     load_audio,
 )
+from core.providers.errors import FatalProviderError
 
 # Streaming providers accept audio only after their handshake completes and
 # expect roughly real-time pacing; pushing a whole file at once used to leave
@@ -93,6 +94,10 @@ async def _feed_stream(provider, conn, frames: List[bytes]) -> str:
     the probe report a transcript instead of "未识别到语音内容".
     """
     for frame in frames:
+        # provider 已判定为不可恢复（鉴权/授权/额度），继续喂音频没有意义，
+        # 直接结束喂帧，让上层尽快拿到真实错误。
+        if getattr(provider, "fatal_error", None):
+            return ""
         await provider.receive_audio(conn, frame, True)
         await asyncio.sleep(FRAME_SECONDS)
     if _streaming_text(provider) is None:
@@ -154,9 +159,22 @@ async def run(payload: dict, request_id: str) -> TestResult:
                 stream_text = await _feed_stream(provider, conn, frames)
                 conn.stop_event.set()
 
-            text, _ = await provider.speech_to_text(frames, conn.session_id, artifacts)
+            try:
+                text, _ = await provider.speech_to_text(
+                    frames, conn.session_id, artifacts
+                )
+            except FatalProviderError as exc:
+                # 鉴权/授权/额度类错误：直接把服务端原因抛给界面，
+                # 不要降级成「未识别到语音内容」这种无从排查的文案。
+                return TestResult(False, "识别服务拒绝请求：" + str(exc))
+
             if (not text or not str(text).strip()) and stream_text:
                 text = stream_text
+
+            fatal = getattr(provider, "fatal_error", None)
+            if fatal and not (text and str(text).strip()):
+                return TestResult(False, "识别服务拒绝请求：" + str(fatal))
+
             if not text or not str(text).strip():
                 return TestResult(
                     False,

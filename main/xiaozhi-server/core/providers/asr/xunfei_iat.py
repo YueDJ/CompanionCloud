@@ -26,6 +26,7 @@ import websockets
 from config.logger import setup_logging
 from core.providers.asr.base import ASRProviderBase
 from core.providers.asr.dto.dto import InterfaceType
+from core.providers.errors import FatalProviderError
 
 if TYPE_CHECKING:
     from core.connection import ConnectionHandler
@@ -37,20 +38,11 @@ STATUS_FIRST_FRAME = 0
 STATUS_CONTINUE_FRAME = 1
 STATUS_LAST_FRAME = 2
 
-# 鉴权/授权类错误码：重试没有意义，必须立即终止，否则会一直空转到上层超时。
-FATAL_CODES = {
-    10105,  # 无权限 / appid 不匹配
-    10106,  # 参数错误
-    10110,  # 授权过期
-    10114,  # 会话超时（连接问题）
-    10160,  # 会话超时（连接问题）
-    10165,  # 无可用资源
-    11200,  # 授权错误
-    11201,  # licc failed —— 未开通该产品
-}
-
 
 class ASRProvider(ASRProviderBase):
+    # 讯飞私有错误码：鉴权、授权、额度、参数类重试无意义
+    FATAL_CODES = frozenset({10105, 10106, 10110, 10114, 10160, 10165, 11200, 11201})
+
     def __init__(self, config, delete_audio_file):
         super().__init__()
         self.interface_type = InterfaceType.STREAM
@@ -61,7 +53,7 @@ class ASRProvider(ASRProviderBase):
         self.is_processing = False
         self.server_ready = False
         self._segments = {}
-        self._fatal = None
+        self._final_received = False
         self._final_received = False
 
         self.app_id = config.get("app_id")
@@ -110,7 +102,7 @@ class ASRProvider(ASRProviderBase):
     async def receive_audio(self, conn: "ConnectionHandler", pcm_frame, audio_have_voice):
         await super().receive_audio(conn, pcm_frame, audio_have_voice)
 
-        if self._fatal:
+        if self._fatal_error:
             return
 
         if audio_have_voice and self.asr_ws is None and not self.is_processing:
@@ -219,8 +211,7 @@ class ASRProvider(ASRProviderBase):
                         logger.bind(tag=TAG).error(
                             f"识别错误，错误码: {code}, 消息: {message}"
                         )
-                        if code in FATAL_CODES:
-                            self._fatal = f"{code} {message}".strip()
+                        if self.note_provider_error(code, message):
                             break
                         continue
 
@@ -292,8 +283,8 @@ class ASRProvider(ASRProviderBase):
                 and asyncio.get_running_loop().time() < deadline
             ):
                 await asyncio.sleep(0.05)
-        if self._fatal and not self.text:
-            raise RuntimeError(self._fatal)
+        if self._fatal_error and not self.text:
+            raise FatalProviderError(self._fatal_error)
         result = self.text
         self.text = ""
         return result, None

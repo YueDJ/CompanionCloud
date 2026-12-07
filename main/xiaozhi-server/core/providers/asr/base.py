@@ -14,6 +14,7 @@ import threading
 from abc import ABC, abstractmethod
 from config.logger import setup_logging
 from core.providers.asr.dto.dto import InterfaceType
+from core.providers.errors import FATAL, classify
 from core.handle.receiveAudioHandle import startToChat
 from core.handle.reportHandle import enqueue_asr_report
 from core.utils.util import remove_punctuation_and_length
@@ -30,11 +31,47 @@ logger = setup_logging()
 
 
 class ASRProviderBase(ABC):
+    # 由具体 provider 声明自己的不可恢复 / 可重试错误码；
+    # 通用判定（401/403、关键词）由 core.providers.errors 兜底。
+    FATAL_CODES: frozenset = frozenset()
+    RETRYABLE_CODES: frozenset = frozenset()
+
     def __init__(self):
-        pass
+        # 一旦置位，本次连接不再重连、不再发帧，直到 open_audio_channels 重置。
+        self._fatal_error: Optional[str] = None
+
+    @property
+    def fatal_error(self) -> Optional[str]:
+        """本次会话已确认的不可恢复错误描述，None 表示正常。"""
+        return self._fatal_error
+
+    def reset_error_state(self):
+        self._fatal_error = None
+
+    def mark_fatal(self, detail: str):
+        """标记不可恢复错误；之后的所有音频输入都会被忽略。"""
+        detail = (detail or "").strip()
+        self._fatal_error = detail or "provider rejected the request"
+        logger.bind(tag=TAG).error(f"ASR服务不可恢复错误，终止本次会话: {self._fatal_error}")
+
+    def note_provider_error(self, code, message: str = "") -> bool:
+        """记录一次 provider 错误并判定是否应终止。
+
+        返回 True 表示不可恢复，调用方应 break 出读取循环；
+        返回 False 表示可恢复，调用方可继续读取后续结果。
+        """
+        kind = classify(
+            code, message, self.FATAL_CODES, self.RETRYABLE_CODES
+        )
+        if kind == FATAL:
+            self.mark_fatal(f"{code} {message}".strip())
+            return True
+        return False
 
     # 打开音频通道
     async def open_audio_channels(self, conn: "ConnectionHandler"):
+        # 每次建立连接都视为新的会话，清掉上一次的致命错误标记
+        self.reset_error_state()
         conn.asr_priority_thread = threading.Thread(
             target=self.asr_text_priority_thread, args=(conn,), daemon=True
         )
@@ -60,6 +97,9 @@ class ASRProviderBase(ABC):
 
     # 接收音频
     async def receive_audio(self, conn: "ConnectionHandler", pcm_frame, audio_have_voice):
+        # 已判定为不可恢复错误：停止收音频，避免无限重连把真实原因埋掉
+        if self._fatal_error:
+            return
         if conn.client_listen_mode == "manual":
             # 手动模式：缓存音频用于ASR识别
             conn.asr_audio.append(pcm_frame)

@@ -16,6 +16,7 @@ from config.logger import setup_logging
 from wsgiref.handlers import format_date_time
 from core.providers.asr.base import ASRProviderBase
 from core.providers.asr.dto.dto import InterfaceType
+from core.providers.errors import FatalProviderError
 
 TAG = __name__
 logger = setup_logging()
@@ -27,6 +28,9 @@ STATUS_LAST_FRAME = 2  # 最后一帧的标识
 
 
 class ASRProvider(ASRProviderBase):
+    # 讯飞私有错误码：鉴权、授权、额度、参数类重试无意义
+    FATAL_CODES = frozenset({10105, 10106, 10110, 10114, 10160, 10165, 11200, 11201})
+
     def __init__(self, config, delete_audio_file):
         super().__init__()
         self.interface_type = InterfaceType.STREAM
@@ -203,7 +207,7 @@ class ASRProvider(ASRProviderBase):
                         logger.bind(tag=TAG).error(
                             f"识别错误，错误码: {code}, 消息: {header.get('message', '')}"
                         )
-                        if code in [10114, 10160]:  # 连接问题
+                        if self.note_provider_error(code, header.get("message", "")):
                             break
                         continue
 
@@ -317,6 +321,8 @@ class ASRProvider(ASRProviderBase):
 
     async def speech_to_text(self, opus_data, session_id, artifacts=None):
         """获取识别结果"""
+        if self._fatal_error and not self.text:
+            raise FatalProviderError(self._fatal_error)
         result = self.text
         self.text = ""
         return result, None
