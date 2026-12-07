@@ -9,13 +9,28 @@ from __future__ import annotations
 import asyncio
 import logging
 import tempfile
+import time
 import uuid
 from pathlib import Path
 from typing import List, NamedTuple, Optional
 from types import SimpleNamespace
 
 from core.diagnostics.base import TestResult, ensure_project_root, preview, resolve_provider_type
-from core.diagnostics.sample_data import pcm_frames
+from core.diagnostics.sample_data import (
+    FRAME_BYTES,
+    TARGET_RATE,
+    TARGET_SAMPWIDTH,
+    AudioFormatError,
+    load_audio,
+)
+
+# Streaming providers accept audio only after their handshake completes and
+# expect roughly real-time pacing; pushing a whole file at once used to leave
+# them with an empty transcript. 960 bytes = 30 ms at 16 kHz mono.
+FRAME_SECONDS = FRAME_BYTES / (TARGET_RATE * TARGET_SAMPWIDTH)
+# How long a streaming provider gets to emit its final sentence after the last
+# frame. Bounded so a dead endpoint still fails within the dispatcher timeout.
+STREAM_RESULT_TIMEOUT = 6.0
 
 
 class AudioArtifacts(NamedTuple):
@@ -64,11 +79,54 @@ def _mock_conn() -> SimpleNamespace:
     return conn
 
 
+def _streaming_text(provider) -> Optional[str]:
+    text = getattr(provider, "text", None)
+    return text if isinstance(text, str) else None
+
+
+async def _feed_stream(provider, conn, frames: List[bytes]) -> str:
+    """Push frames in real time and snapshot the transcript the provider builds.
+
+    Streaming providers keep their result in ``self.text`` and hand it to the
+    chat pipeline as soon as a sentence ends — on a mock connection that
+    pipeline goes nowhere and clears the field. Snapshotting here is what lets
+    the probe report a transcript instead of "未识别到语音内容".
+    """
+    for frame in frames:
+        await provider.receive_audio(conn, frame, True)
+        await asyncio.sleep(FRAME_SECONDS)
+    if _streaming_text(provider) is None:
+        await asyncio.sleep(0.6)
+        return ""
+
+    captured = ""
+    grace_until = None
+    deadline = time.monotonic() + STREAM_RESULT_TIMEOUT
+    while time.monotonic() < deadline:
+        current = (_streaming_text(provider) or "").strip()
+        if current:
+            captured = current
+            if grace_until is None:
+                # 留一点时间让服务端把整句补全
+                grace_until = time.monotonic() + 0.5
+            elif time.monotonic() >= grace_until:
+                break
+        await asyncio.sleep(0.1)
+    return captured
+
+
 async def run(payload: dict, request_id: str) -> TestResult:
     ensure_project_root()
+
+    # Audio problems must read as audio problems, not as "the model said nothing".
+    try:
+        audio = load_audio(payload.get("audioBase64"))
+    except AudioFormatError as exc:
+        return TestResult(False, str(exc))
+
     from core.utils import asr as asr_factory
 
-    frames = pcm_frames(payload)
+    frames = audio.frames()
     config = dict(payload.get("config") or {})
     with tempfile.TemporaryDirectory(prefix="model-test-asr-") as temp_dir:
         config["output_dir"] = str(Path(temp_dir))
@@ -76,10 +134,10 @@ async def run(payload: dict, request_id: str) -> TestResult:
         conn = _mock_conn()
         temp_path = None
         try:
-            pcm_bytes = b"".join(frames)
+            pcm_bytes = audio.pcm
             file_path = None
-            if provider.requires_file():
-                if provider.prefers_temp_file():
+            if getattr(provider, "requires_file", lambda: False)():
+                if getattr(provider, "prefers_temp_file", lambda: False)():
                     temp_path = provider.build_temp_file(pcm_bytes)
                 else:
                     file_path = provider.save_audio_to_file(frames, conn.session_id)
@@ -91,16 +149,23 @@ async def run(payload: dict, request_id: str) -> TestResult:
             )
 
             interface_type = getattr(provider, "interface_type", None)
+            stream_text = ""
             if getattr(interface_type, "name", "") == "STREAM":
-                for frame in frames:
-                    await provider.receive_audio(conn, frame, True)
-                await asyncio.sleep(0.3)
+                stream_text = await _feed_stream(provider, conn, frames)
                 conn.stop_event.set()
 
             text, _ = await provider.speech_to_text(frames, conn.session_id, artifacts)
+            if (not text or not str(text).strip()) and stream_text:
+                text = stream_text
             if not text or not str(text).strip():
-                return TestResult(False, "未识别到语音内容，请检查识别服务配置")
-            return TestResult(True, "识别结果：" + preview(text))
+                return TestResult(
+                    False,
+                    "未识别到语音内容，请检查识别服务配置（" + audio.summary + "）",
+                )
+            return TestResult(
+                True,
+                "识别结果：" + preview(text, 140) + "（" + audio.summary + "）",
+            )
         finally:
             conn.stop_event.set()
             close = getattr(provider, "close", None)

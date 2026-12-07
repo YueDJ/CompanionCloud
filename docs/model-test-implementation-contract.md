@@ -121,3 +121,43 @@ testModel(id, payload)   // POST /platform/models/test/{id}，payload = { text, 
 - **后端 subagent**：只改 `main/manager-api/**`、`main/xiaozhi-server/**`，不动前端。
 - **前端 subagent**：只改 `main/manager-web/**`，不动后端。
 - 双方都不改 `docs/**` 已确认的方案文档；如需调整契约，先报告再由主 agent 统一裁决。
+
+---
+
+## 6. v1.1 补充：测试音频的格式、上限与可见状态
+
+> 起因：内置示例音频（`wakeup_words_short.wav`，1.56s 的"我在这里哦"）被截断到 1 秒后送入 ASR，
+> 多数 provider 返回空文本；同时服务端把任何非 WAV 上传都当裸 PCM 处理、并统一截到 1 秒，
+> 用户上传的 M4A 既没有 UI 反馈也没有真正被识别，看起来就像"没上传成功"。
+
+### 6.1 数据形态
+
+- 服务端唯一接受 `16kHz / 16bit / 单声道 PCM`；WAV 会被重采样/降混，压缩容器（M4A/MP3/OGG/WebM/FLAC）
+  由服务端 ffmpeg 转码（部署镜像已内置 ffmpeg）。
+- 音频上限 `10 秒`（`MAX_AUDIO_BYTES = 320000`）。超过则截断到前 10 秒，并在结果里标注；
+  manager-api 对 base64 长度 > 900k 字符的请求直接返回明确提示，避免超长报文打断 WebSocket。
+- 网页端用 Web Audio 解码并在浏览器内转成 PCM 后再上传，因此 `audioBase64` 通常是裸 PCM；
+  直接调用接口的调用方可以传 WAV 或压缩音频。
+- 静音/空音频不再走"识别不到内容"，而是直接返回音频层错误（"音频几乎全是静音…"）。
+
+### 6.2 内置示例音频
+
+- 资源：`main/xiaozhi-server/config/assets/asr_test.wav`，4.1 秒清晰中文「不好意思，我现在有点事情要忙」，
+  由 `main/xiaozhi-server/scripts/generate_asr_test_sample.py` 从项目自带 TTS 素材在静音边界切分、重采样生成。
+- 前端在单选下方显示示例内容文案，用户能确认"内置音频不是空的"。
+
+### 6.3 上传状态（UI 必需）
+
+`ModelTestDialog` 的上传分支必须有可见状态，禁止只放一个按钮：
+
+| 状态 | 展示 | 是否允许开始测试 |
+|---|---|---|
+| `idle` | 提示"请先选择音频文件" | 否 |
+| `decoding` | "正在解析音频…" | 否 |
+| `ready` | 文件名 + `时长 · 原始大小 → 发送大小`，可试听/移除 | 是 |
+| `error` | 文件名 + 具体原因（解码失败/静音/空文件） | 否 |
+
+- 结果区额外显示"本次已发送：{size} 的 16kHz 单声道 PCM"。
+- 服务端在 ASR/VAD 结果文案里回显实际收到的音频（`内置示例音频 4.1 秒 / 129 KB` 或 `上传音频 …`），
+  用于确认"文件确实到达了测试节点"，而不只是浏览器里选过。
+

@@ -106,7 +106,16 @@ def _wav_base64() -> str:
         wav.setnchannels(1)
         wav.setsampwidth(2)
         wav.setframerate(16000)
-        wav.writeframes(b"\x01\x00" * 1600)
+        # 可听的正弦波：静音会被 sample_data 当作"录音失败"直接拒绝
+        import math
+
+        frames = b"".join(
+            int(6000 * math.sin(2 * math.pi * 440 * index / 16000)).to_bytes(
+                2, "little", signed=True
+            )
+            for index in range(16000)
+        )
+        wav.writeframes(frames)
     return base64.b64encode(buffer.getvalue()).decode()
 
 

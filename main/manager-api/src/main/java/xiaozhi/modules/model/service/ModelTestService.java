@@ -47,6 +47,15 @@ public class ModelTestService {
 
     private static final int TIMEOUT_SECONDS = 40;
     private static final int MAX_CONCURRENT = 4;
+    /**
+     * 服务端最终只处理 16kHz/16bit/单声道 PCM，上限 10 秒：
+     * 10s × 32KB/s = 320000 字节 → base64 约 427k 字符；网页端会先转码，所以正常上传不超过
+     * 这个量级。压缩音频（M4A/MP3）由服务端 ffmpeg 转码，同样按 10 秒截断。
+     * 这里留 900k 字符的上限，是为了在把超长 base64 塞进一条 WebSocket 文本帧（默认 1MB）
+     * 之前就拦住：报文超限会直接断链，用户只会看到"无法连接服务端节点"，比明确提示更糟。
+     */
+    private static final int MAX_AUDIO_BASE64_LENGTH = 900_000;
+    private static final String AUDIO_TOO_LONG_MESSAGE = "上传音频过大，请使用 10 秒以内的录音后重新上传";
     private static final String DEFAULT_SUCCESS_MESSAGE = "模型连通正常";
     private static final String DEFAULT_FAILURE_MESSAGE = "模型测试失败，请检查配置与服务状态";
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
@@ -74,6 +83,11 @@ public class ModelTestService {
             return persist(id, false, "模型配置不存在", start);
         }
         String modelType = StringUtils.defaultString(entity.getModelType()).toLowerCase();
+        String audioBase64 = request == null ? null : request.getAudioBase64();
+        if (audioBase64 != null && audioBase64.length() > MAX_AUDIO_BASE64_LENGTH) {
+            // 截断会在服务端变成"识别不到内容"，让用户误以为上传没生效，这里直接说明原因
+            return persist(id, false, AUDIO_TOO_LONG_MESSAGE, start);
+        }
         try {
             ModelTestResultVO result;
             if ("rag".equals(modelType)) {
