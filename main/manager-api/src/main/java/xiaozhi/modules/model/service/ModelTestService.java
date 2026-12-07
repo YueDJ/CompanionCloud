@@ -97,7 +97,7 @@ public class ModelTestService {
         }
         try {
             RAGFlowAdapter adapter = new RAGFlowAdapter();
-            adapter.initialize(new LinkedHashMap<>(rawConfig.toMap()));
+            adapter.initialize(new LinkedHashMap<>(rawConfig));
             boolean ok = adapter.testConnection();
             return ModelTestResultVO.of(ok,
                     ok ? "知识库连接正常" : "知识库连接失败，请检查服务地址与密钥", elapsed(start));
@@ -161,7 +161,7 @@ public class ModelTestService {
         Map<String, Object> llmConfig = findDefaultLlmConfig();
         ModelTestActionPayloadDTO payload = ModelTestActionPayloadDTO.build(
                 serverSecret, requestId, modelType, entity.getModelCode(), entity.getModelName(),
-                new LinkedHashMap<>(config.toMap()), llmConfig,
+                new LinkedHashMap<>(config), llmConfig,
                 request == null ? null : request.getText(),
                 request == null ? null : request.getImageBase64(),
                 request == null ? null : request.getAudioBase64());
@@ -209,7 +209,7 @@ public class ModelTestService {
                     .last("limit 1"))
                     .stream().findFirst().orElse(null);
             if (llm != null && llm.getConfigJson() != null) {
-                return new LinkedHashMap<>(llm.getConfigJson().toMap());
+                return new LinkedHashMap<>(llm.getConfigJson());
             }
         } catch (Exception e) {
             log.warn("load default llm config for test failed");

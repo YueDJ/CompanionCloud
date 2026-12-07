@@ -1741,4 +1741,11 @@ export default {
   'modelConfig.testDialog.defaultTts': 'Hello, this is a TTS connectivity test.',
   'modelConfig.testDialog.defaultMemory': 'What food does the user like',
   'modelConfig.testDialog.defaultRag': 'What is the product warranty policy',
+  'modelConfig.pageTitle': '模型服務',
+  'modelConfig.addModel': '新增模型',
+  'modelConfig.selectedCount': '已選 {count} 項',
+  'modelConfig.clearSelection': '取消選擇',
+  'modelConfig.defaultTag': '預設',
+  'modelConfig.emptyText': '暫無模型',
+  'modelConfig.enabled': '啟用',
 }

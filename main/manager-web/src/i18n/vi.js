@@ -1741,4 +1741,11 @@ export default {
   'modelConfig.testDialog.defaultTts': 'Hello, this is a TTS connectivity test.',
   'modelConfig.testDialog.defaultMemory': 'What food does the user like',
   'modelConfig.testDialog.defaultRag': 'What is the product warranty policy',
+  'modelConfig.pageTitle': 'Dịch vụ mô hình',
+  'modelConfig.addModel': 'Thêm mô hình',
+  'modelConfig.selectedCount': 'Đã chọn {count}',
+  'modelConfig.clearSelection': 'Bỏ chọn',
+  'modelConfig.defaultTag': 'Mặc định',
+  'modelConfig.emptyText': 'Chưa có mô hình',
+  'modelConfig.enabled': 'Bật',
 }

@@ -1,0 +1,1113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>模型服务 · 设计稿（1440×900）</title>
+<style>
+/* ============================================================
+   模型服务配置页 · 高保真设计稿
+   视口 1440×900，固定布局；全部为内联 CSS / 内联 SVG，可离线打开
+   目标实现：Vue2 + Element UI 2.15（列宽、状态、开关均可 1:1 映射到 el-table）
+   ============================================================ */
+
+:root{
+  /* 文字：带一点蓝调的深色，不用纯黑 */
+  --ink:#1b2233;         /* 主标题 / 模型名称 */
+  --ink-2:#3c4657;       /* 正文 */
+  --ink-3:#5c667a;       /* 次要信息 */
+  --muted:#7c8698;       /* 说明文字 */
+  --faint:#98a1b2;       /* 最弱：时间戳、占位 */
+
+  /* 品牌与语义色（克制：只在一个主按钮、选中态、开关上出现） */
+  --brand:#2f6bff;
+  --brand-ink:#2450c8;
+  --brand-soft:#eef3fe;
+  --ok:#2f9e7d;
+  --ok-soft:#e8f5f0;
+  --bad:#cf4b4b;
+  --bad-soft:#fbeced;
+  --idle:#a5adbb;
+
+  --canvas:#f6f8fb;
+  --surface:#ffffff;
+  --line:#e9edf4;
+  --line-soft:#f1f4f9;
+
+  --ease:cubic-bezier(.16,1,.3,1);
+}
+
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--canvas);height:100%;}
+body{
+  font-family:"PingFang SC","Microsoft YaHei UI","Microsoft YaHei","Hiragino Sans GB","Segoe UI",system-ui,sans-serif;
+  color:var(--ink-2);
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+  /* 页面整体不滚动：高度由外壳承担，表格在容器内滚动 */
+  overflow:hidden;
+}
+.mono{
+  font-family:ui-monospace,"SFMono-Regular","Cascadia Mono",Consolas,"Liberation Mono",monospace;
+  font-variant-ligatures:none;
+}
+button{font-family:inherit;border:0;background:none;padding:0;cursor:pointer;color:inherit}
+svg{display:block}
+
+/* 应用外壳：流式铺满视口，不缩放、不固定尺寸（与 AppShell 的 grid 一致） */
+.shell{
+  height:100vh;height:100dvh;width:100%;
+  display:grid;grid-template-columns:224px minmax(0,1fr);
+  background:var(--canvas);overflow:hidden;
+}
+
+/* ============================ 全局侧边栏（沿用真实系统样式） ============================ */
+.sidebar{
+  width:224px;height:100%;
+  padding:22px 14px;
+  background:var(--surface);
+  border-right:1px solid var(--line);
+  display:flex;flex-direction:column;
+}
+.brand{display:flex;align-items:center;gap:9px;height:36px;padding:0 4px}
+.brand-mark{position:relative;width:32px;height:32px;border-radius:10px;background:#14213d;flex:none}
+.brand-mark::before{content:"";position:absolute;left:10px;top:10px;width:9px;height:9px;border-radius:50%;
+  background:#38c7a3;box-shadow:0 0 0 4px rgba(56,199,163,.16)}
+.brand-mark::after{content:"";position:absolute;left:20px;top:15px;width:4px;height:4px;border-radius:50%;background:#ff9b72}
+.brand-name{font-size:17px;font-weight:750;letter-spacing:-.03em;color:#16213a}
+
+/* 只有两项：平台管理 / 模型服务 */
+.nav{margin-top:30px;display:flex;flex-direction:column;gap:6px}
+.nav-item{
+  height:42px;padding:0 12px;display:flex;align-items:center;gap:10px;width:100%;
+  border-radius:10px;color:#5f6a7d;font-size:14px;font-weight:600;letter-spacing:-.01em;
+  transition:background .2s var(--ease),color .2s var(--ease);
+}
+.nav-item svg{width:17px;height:17px;flex:none;color:#8b95a6;transition:color .2s var(--ease)}
+.nav-item:hover{background:#f5f8fd;color:#26324a}
+.nav-item:hover svg{color:#6f7b8f}
+.nav-item.active{background:#eaf0ff;color:#3a5fe0}
+.nav-item.active svg{color:#3a5fe0}
+
+/* ============================ 主区域 / 顶栏 ============================ */
+.main{display:flex;flex-direction:column;min-width:0;height:100%;overflow:hidden}
+.topbar{
+  height:63px;flex:none;padding:0 22px;display:flex;align-items:center;
+  background:#fff;border-bottom:1px solid var(--line);
+}
+.crumbs{display:flex;align-items:center;gap:9px;font-size:13px;color:#8c96a6;min-width:0}
+.crumbs svg{width:11px;height:11px;color:#c3cad6}
+.crumbs b{color:#33415a;font-weight:650;letter-spacing:-.005em}
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.user-btn{height:38px;padding:3px 8px 3px 3px;display:flex;align-items:center;gap:6px;
+  border:1px solid var(--line);border-radius:10px;background:#fff;transition:background .18s var(--ease)}
+.user-btn .user-avatar{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;
+  background:#14213d;color:#eaf1fb;font-size:13px;font-weight:650}
+.user-btn > svg{width:12px;height:12px;color:#a8b0bf}
+.user-btn:hover{background:#f8fafd}
+.user-menu{width:38px;height:38px;display:grid;place-items:center;border:1px solid var(--line);
+  border-radius:11px;background:#fff;color:#9aa3b3;transition:background .18s var(--ease),color .18s var(--ease)}
+.user-menu:hover{background:#f7f9fc;color:#4c5869}
+.user-menu svg{width:12px;height:12px}
+.nav-toggle{display:none;place-items:center;width:34px;height:34px;flex:none;margin-right:10px;
+  border:1px solid var(--line);border-radius:9px;background:#fff;color:#5c667a;
+  transition:background .18s var(--ease)}
+.nav-toggle:hover{background:#f6f8fc;color:#2c3648}
+.nav-toggle svg{width:16px;height:16px}
+.nav-overlay{display:none}
+
+/* ============================ 页面主体 ============================ */
+.page{flex:1;min-height:0;display:flex;flex-direction:column;padding:0 26px 20px}
+
+/* ---- 1. 标题区：只保留标题，用上下间距营造留白 ---- */
+.head{flex:none;padding:30px 0 22px;display:flex;align-items:center}
+.head h1{margin:0;font-size:25px;line-height:32px;font-weight:700;letter-spacing:-.028em;color:var(--ink)}
+
+/* ---- 2. 类型切换：横向 Tab，把横向空间还给表格 ---- */
+.tabs{
+  min-height:44px;display:flex;align-items:stretch;gap:0;border-bottom:1px solid var(--line);flex:none;
+  /* 放不下时横向滚动，绝不换行（换行会切断下划线指示器） */
+  overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-ms-overflow-style:none;
+}
+.tabs::-webkit-scrollbar{display:none}
+.tab{
+  position:relative;height:44px;flex:none;padding:0 13px;display:flex;align-items:center;gap:6px;
+  font-size:13.5px;font-weight:500;color:#6d7789;white-space:nowrap;
+  transition:color .18s var(--ease);
+}
+.tab:first-child{padding-left:0}
+.tab .abbr{font-size:10px;font-weight:650;letter-spacing:.08em;color:#b3bac7;line-height:1;margin-top:2px;
+  transition:color .18s var(--ease)}
+.tab .cnt{font-size:11px;font-weight:600;color:#8e97a7;font-variant-numeric:tabular-nums;
+  padding:1px 5px;border-radius:5px;background:#f3f5f9;line-height:1.35;transition:all .18s var(--ease)}
+.tab:hover{color:var(--ink)}
+.tab:hover .abbr{color:#8d97a8}
+.tab.active{color:var(--ink);font-weight:650}
+.tab.active .abbr{color:var(--brand)}
+.tab.active .cnt{background:var(--brand-soft);color:var(--brand-ink)}
+.tab.active::after{
+  content:"";position:absolute;left:13px;right:13px;bottom:0;height:2px;border-radius:2px 2px 0 0;
+  background:var(--brand);
+}
+.tab:first-child.active::after{left:0}
+
+/* ---- 3. 工具栏：上下留白略大于表格内距，形成"标题-切换-操作"三段呼吸 ---- */
+.toolbar{flex:none;display:flex;align-items:center;gap:14px;padding:16px 0 14px}
+.search{
+  width:270px;height:34px;display:flex;align-items:center;gap:8px;padding:0 10px;
+  background:#f7f9fc;border:1px solid #e7ecf3;border-radius:8px;
+  transition:border-color .18s var(--ease),background .18s var(--ease),box-shadow .18s var(--ease);
+}
+.search:hover{border-color:#dbe2ec}
+.search:focus-within{background:#fff;border-color:var(--brand);box-shadow:0 0 0 3px rgba(47,107,255,.1)}
+.search svg{width:14px;height:14px;color:#9aa3b3;flex:none}
+.search input{border:0;outline:0;background:transparent;flex:1;min-width:0;font-size:12.5px;color:var(--ink);font-family:inherit}
+.search input::placeholder{color:#a3abba}
+.search kbd{font-family:ui-monospace,Consolas,monospace;font-size:10.5px;color:#a8b0bf;
+  border:1px solid #e4e9f1;background:#fff;border-radius:4px;padding:1px 4px;line-height:1.4}
+
+/* 状态快速筛选：分段控件，比 8 个色块安静得多 */
+.seg{display:flex;align-items:center;gap:2px;padding:2px;background:#f3f5f9;border-radius:8px;height:30px}
+.seg button{height:26px;padding:0 9px;border-radius:6px;font-size:12px;font-weight:550;color:#71809a;
+  display:flex;align-items:center;gap:5px;transition:all .18s var(--ease)}
+.seg button:hover{color:#3c4657}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(24,38,64,.09),0 0 0 1px rgba(232,236,243,.9)}
+.seg .n{font-size:10.5px;font-variant-numeric:tabular-nums;color:#a0a8b7}
+.seg button.on .n{color:#5c667a}
+
+.toolbar-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.btn{
+  height:34px;padding:0 13px;display:inline-flex;align-items:center;gap:6px;border-radius:8px;
+  font-size:12.5px;font-weight:600;letter-spacing:.002em;
+  transition:background .18s var(--ease),border-color .18s var(--ease),color .18s var(--ease),box-shadow .18s var(--ease);
+}
+.btn svg{width:14px;height:14px}
+.btn-ghost{color:#5c667a;border:1px solid #e4e9f1;background:#fff}
+.btn-ghost:hover{background:#f8fafd;border-color:#d8e0ec;color:#2c3648}
+.btn-ghost.danger{color:#b95050;border-color:#f0dcdc;background:#fff}
+.btn-ghost.danger:hover{background:#fdf4f4;border-color:#e8c8c8}
+.btn-ghost[disabled]{color:#b9c0cc;border-color:#ebeff5;background:#fbfcfe;cursor:not-allowed}
+.btn-primary{color:#fff;background:var(--brand);box-shadow:0 1px 2px rgba(37,80,200,.18)}
+.btn-primary:hover{background:var(--brand-ink);box-shadow:0 3px 10px rgba(37,80,200,.22)}
+
+/* ---- 4. 表格 ---- */
+.surface{
+  flex:1;min-height:0;display:flex;flex-direction:column;
+  background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;
+}
+/* 表头 + 表体共用一个滚动容器：横向滚动时二者同步 */
+.table-scroll{flex:1;min-height:0;display:flex;flex-direction:column;overflow:auto;scrollbar-width:thin}
+.table-scroll::-webkit-scrollbar{width:9px;height:9px}
+.table-scroll::-webkit-scrollbar-thumb{background:#dde4ee;border-radius:9px;border:2px solid #fff}
+.table-scroll::-webkit-scrollbar-thumb:hover{background:#cbd5e4}
+.table-scroll::-webkit-scrollbar-track{background:#fff}
+.thead,.trow{
+  display:grid;
+  align-items:center;padding:0 12px 0 4px;
+}
+/* 列宽策略（全部模型类型通用；仅「语音合成 TTS」多一列语音管理）
+   LLM/VLLM/Memory： 44 / 214 / 弹性 / 108 / 96 / 64 / 64 / 140 / 156
+   TTS：             44 / 214 / 弹性 / 108 / 96 / 64 / 64 / 140 / 84 / 148
+   （各断点下的收窄值见文件末尾的媒体查询）
+   —— 只有「模型名称」列伸缩，ID、状态、供应商、三组开关永不错位 */
+.cols-llm{grid-template-columns:44px 214px minmax(0,1fr) 108px 96px 64px 64px 140px 156px}
+.cols-tts{grid-template-columns:44px 214px minmax(0,1fr) 108px 96px 64px 64px 140px 84px 148px}
+.is-hidden{display:none !important}
+.thead{
+  height:40px;flex:none;position:sticky;top:0;z-index:3;
+  background:#fbfcfe;border-bottom:1px solid var(--line);
+  font-size:11.5px;font-weight:650;color:#6b7484;letter-spacing:.03em;
+}
+.thead .th{display:flex;align-items:center;gap:4px}
+.thead .th.center{justify-content:center;text-align:center}
+.thead .info{width:11px;height:11px;color:#b3bac7}
+
+.tbody{display:flex;flex-direction:column;flex:none}
+/* 列内右留白，避免长文本与原相邻列"粘"在一起 */
+.thead > div,.trow > div{padding-right:10px;min-width:0}
+.thead > div:last-child,.trow > div:last-child{padding-right:0}
+.trow{
+  /* 行高固定 53px：不随屏幕高度拉伸，空间不足时由滚动容器滚动 */
+  flex:none;height:53px;
+  border-bottom:1px solid var(--line-soft);
+  transition:background .16s var(--ease);
+}
+.trow:last-child{border-bottom:0}
+.trow:hover{background:#f8fafd}
+.trow.is-selected{background:#f5f8fe}
+.trow.is-selected:hover{background:#eff4fe}
+
+/* 单元格通用 */
+.cell{min-width:0;display:flex;align-items:center;gap:6px}
+.cell.center{justify-content:center}
+
+/* 选择 */
+.ck{
+  width:16px;height:16px;border-radius:5px;border:1.5px solid #cdd5e2;background:#fff;
+  display:inline-grid;place-items:center;flex:none;cursor:pointer;
+  transition:background .15s var(--ease),border-color .15s var(--ease);
+}
+.ck:hover{border-color:#a9b5cb}
+.ck svg{width:9px;height:9px;color:#fff;opacity:0;transition:opacity .15s var(--ease)}
+.ck.on{background:var(--brand);border-color:var(--brand)}
+.ck.on svg{opacity:1}
+
+/* 模型 ID：等宽字体 + 单行截断 + hover 显示复制 */
+.id-wrap{min-width:0;display:flex;align-items:center;gap:6px;width:100%}
+.id{
+  min-width:0;font-size:12.5px;color:#3b4658;letter-spacing:.01em;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;line-height:1.5;
+}
+.copy{
+  width:18px;height:18px;flex:none;display:grid;place-items:center;border-radius:4px;
+  color:#98a1b2;opacity:0;transition:opacity .16s var(--ease),background .16s var(--ease);
+}
+.copy svg{width:11px;height:11px}
+.trow:hover .copy{opacity:1}
+.copy:hover{background:#eaeff8;color:var(--brand-ink)}
+
+/* 模型名称 */
+.name-wrap{min-width:0;display:flex;align-items:center;gap:7px}
+.name{
+  min-width:0;font-size:13px;font-weight:600;color:var(--ink);letter-spacing:-.005em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.tag{
+  flex:none;font-size:10px;font-weight:600;color:#77808f;background:#f1f3f8;
+  border-radius:4px;padding:1.5px 5px;letter-spacing:.01em;line-height:1.35;
+}
+
+/* 连通状态：小圆点 + 文字 + 时间/原因 */
+.status{display:flex;flex-direction:column;gap:2px;min-width:0}
+.status .line{display:flex;align-items:center;gap:6px}
+.status .txt{font-size:12.5px;font-weight:600;line-height:1.3}
+.status .time{font-size:10.5px;color:#8b95a6;line-height:1.3;padding-left:13px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.led{width:7px;height:7px;border-radius:50%;flex:none}
+.led.pass{background:var(--ok);box-shadow:0 0 0 3px rgba(47,158,125,.14)}
+.led.pass + .txt{color:#2b7a61}
+.led.fail{background:var(--bad);box-shadow:0 0 0 3px rgba(207,75,75,.13)}
+.led.fail + .txt{color:#b04242}
+.led.idle{background:#c2c9d6;box-shadow:0 0 0 3px rgba(160,168,183,.12)}
+.led.idle + .txt{color:#7b8494}
+.led.running{background:var(--brand);box-shadow:0 0 0 3px rgba(47,107,255,.16);animation:pulse 1.4s var(--ease) infinite}
+.led.running + .txt{color:var(--brand-ink)}
+@keyframes pulse{50%{opacity:.35;box-shadow:0 0 0 5px rgba(47,107,255,.08)}}
+
+/* 供应商 */
+.provider{font-size:12.5px;color:#5c667a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* 开关（el-switch 的视觉重做：更小、更轻） */
+.sw{
+  width:34px;height:19px;border-radius:99px;background:#d8dde7;position:relative;flex:none;cursor:pointer;
+  transition:background .24s var(--ease);
+}
+.sw::after{
+  content:"";position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;
+  background:#fff;box-shadow:0 1px 3px rgba(23,34,58,.28),0 0 0 .5px rgba(23,34,58,.04);
+  transition:transform .24s var(--ease);
+}
+.sw.on{background:var(--brand)}
+.sw.on::after{transform:translateX(15px)}
+.sw.teal{background:#d8dde7}
+.sw.teal.on{background:#2f9e7d}
+.sw.locked{background:#93a9ea;cursor:not-allowed}
+.sw.locked::after{box-shadow:0 1px 3px rgba(23,34,58,.2)}
+.sw:hover{filter:brightness(.98)}
+
+/* 默认模型不可禁用：锁定开关 + hover 触发 tooltip（与生产环境 el-tooltip placement="top" 行为一致） */
+.tip-wrap{position:relative;display:inline-flex;align-items:center;gap:4px}
+.lock{width:10px;height:10px;color:#8d96a6;flex:none}
+.tip{
+  /* 气泡悬于开关上方，箭头朝下指向开关；默认隐藏，hover 出现，避免压住相邻行 */
+  position:absolute;bottom:24px;left:50%;transform:translateX(-50%) translateY(2px);
+  padding:3px 7px;border-radius:6px;white-space:nowrap;z-index:6;
+  background:#202a3d;color:#eef2f8;font-size:10.5px;font-weight:500;line-height:1.45;letter-spacing:.01em;
+  box-shadow:0 6px 16px rgba(22,32,52,.18);
+  opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .16s var(--ease),transform .16s var(--ease),visibility .16s;
+}
+.tip-wrap:hover .tip{opacity:1;visibility:visible;transform:translateX(-50%) translateY(0)}
+.tip::after{
+  content:"";position:absolute;top:100%;left:50%;transform:translateX(-50%);
+  border:4px solid transparent;border-top-color:#202a3d;
+}
+
+/* 空间可用：开关 + 空间展示名（关闭时显示"仅平台"） */
+.space-cell{gap:7px;width:100%;justify-content:center}
+.space-name{
+  min-width:0;max-width:88px;flex:none;font-size:11.5px;color:#98a1b2;letter-spacing:.005em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.space-name.on{color:#2b7a61;font-weight:600}
+
+/* 语音管理（仅 TTS 类型出现的条件列） */
+.voice-btn{
+  height:26px;padding:0 8px;flex:none;border-radius:6px;border:1px solid #e4e9f1;background:#fff;
+  font-size:12px;font-weight:600;color:#5c667a;white-space:nowrap;
+  transition:border-color .16s var(--ease),color .16s var(--ease),background .16s var(--ease);
+}
+.voice-btn:hover{border-color:#c9d6ec;background:#f7f9fe;color:var(--brand-ink)}
+
+/* 操作列：一个文字主操作 + 三个图标按钮 */
+.ops{display:flex;align-items:center;gap:2px;justify-content:flex-end;width:100%}
+.op-test{
+  height:26px;padding:0 7px;display:inline-flex;align-items:center;gap:4px;border-radius:6px;
+  font-size:12px;font-weight:600;color:var(--brand-ink);white-space:nowrap;flex:none;
+  transition:background .16s var(--ease);
+}
+.op-test svg{width:11px;height:11px}
+.op-test:hover{background:var(--brand-soft)}
+.op-ico{
+  width:26px;height:26px;display:grid;place-items:center;border-radius:6px;color:#8b95a6;
+  transition:background .16s var(--ease),color .16s var(--ease);
+}
+.op-ico svg{width:13.5px;height:13.5px}
+.op-ico:hover{background:#eef2f9;color:#33405a}
+.op-ico.del:hover{background:var(--bad-soft);color:var(--bad)}
+
+/* ---- 5. 分页 / 批量区 ---- */
+.tfoot{
+  height:54px;flex:none;padding:0 14px;display:flex;align-items:center;gap:12px;
+  border-top:1px solid var(--line);background:#fff;
+}
+.selbar{display:flex;align-items:center;gap:10px;font-size:12px;color:#7c8698}
+.selbar b{color:var(--ink);font-weight:650;font-variant-numeric:tabular-nums}
+.selbar .link{font-size:12px;font-weight:600;color:#5c667a;padding:3px 6px;border-radius:5px}
+.selbar .link:hover{background:#f3f5fa;color:var(--ink)}
+.selbar .link.danger{color:#b95050}
+.selbar .link.danger:hover{background:var(--bad-soft);color:var(--bad)}
+.selbar .link[disabled]{color:#c9a3a3;background:none;cursor:not-allowed}
+.vline{width:1px;height:14px;background:var(--line);flex:none}
+
+.pager{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:12px;color:#7c8698}
+.pager .total{font-variant-numeric:tabular-nums}
+.size{display:flex;align-items:center;gap:4px;height:26px;padding:0 7px;border-radius:6px;
+  border:1px solid #e8ecf3;color:#5c667a;font-size:12px;background:#fff}
+.size svg{width:10px;height:10px;color:#9aa3b3}
+.size:hover{border-color:#d8e0ec}
+.pages{display:flex;align-items:center;gap:2px}
+.pg{min-width:26px;height:26px;padding:0 7px;display:grid;place-items:center;border-radius:6px;
+  font-size:12px;font-variant-numeric:tabular-nums;color:#6b7484;transition:all .16s var(--ease)}
+.pg:hover{background:#f2f5fa;color:var(--ink)}
+.pg.on{background:var(--brand-soft);color:var(--brand-ink);font-weight:650}
+.pg.nav{color:#9aa3b3}
+.pg.nav:hover{background:#f2f5fa}
+.pg[disabled]{color:#d3d9e3;cursor:not-allowed;background:none}
+
+/* ============================================================
+   预留状态（本稿未展示，供开发 1:1 迁移）
+   .empty    ：类型下无模型时的空态
+   .loadmask ：加载遮罩
+   .banner   ：接口异常提示条
+   ============================================================ */
+.empty{padding:64px 0;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.empty .ico{width:44px;height:44px;border-radius:13px;background:#f3f6fb;display:grid;place-items:center;color:#a8b2c4}
+.empty h3{margin:2px 0 0;font-size:13.5px;font-weight:650;color:#3c4657}
+.empty p{margin:0;font-size:12px;color:#98a1b2}
+.banner{margin-bottom:0;height:36px;display:flex;align-items:center;gap:8px;padding:0 12px;border-radius:8px;
+  background:#fdf4f4;border:1px solid #f4dede;color:#b04242;font-size:12px}
+.loadmask{position:absolute;inset:0;background:rgba(255,255,255,.66);backdrop-filter:blur(1.5px);
+  display:grid;place-items:center;font-size:12px;color:var(--brand-ink)}
+
+/* ============================================================
+   响应式：与 AppShell 断点对齐
+   >1100 侧栏 224px / ≤1100 侧栏 208px / ≤760 抽屉
+   ≥1440 舒适态 · 1200–1439 紧凑态 · 1024–1199 精简态 · <1024 滚动态
+   ============================================================ */
+
+/* — 1200–1439 紧凑态：留白 20，ID/操作收窄；空间可用列给足宽度，显示名不截断 — */
+@media (max-width:1439px){
+  .page{padding:0 20px 20px}
+  .cols-llm{grid-template-columns:40px 168px minmax(0,1fr) 92px 84px 58px 58px 136px 122px}
+  .cols-tts{grid-template-columns:40px 156px minmax(0,1fr) 92px 84px 58px 58px 136px 76px 122px}
+  .space-name{max-width:96px}
+  .op-test{padding:0 5px}
+  .op-ico{width:24px}
+  /* Tab 栏放不下：可横向滚动，右侧渐隐提示还有内容，不换行 */
+  .tabs{
+    overflow-x:auto;overflow-y:hidden;
+    scrollbar-width:none;-ms-overflow-style:none;
+    -webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);
+    mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);
+  }
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{padding:0 11px}
+}
+
+/* — 1024–1199 精简态：隐藏供应商，腾出的宽度补给「空间可用」，保证显示名可读 — */
+@media (max-width:1199px){
+  .thead > div:nth-child(5),.trow > div:nth-child(5){display:none}
+  .cols-llm{grid-template-columns:40px 160px minmax(0,1fr) 92px 58px 58px 140px 124px}
+  .cols-tts{grid-template-columns:40px 160px minmax(0,1fr) 92px 58px 58px 140px 84px 124px}
+  #headTTS,#bodyTTS{min-width:900px}
+  .space-name{max-width:84px}
+  .op-test{padding:0 4px}
+  .op-ico{width:22px}
+  .op-ico svg{width:13px;height:13px}
+  .ops{gap:0}
+  .spacer-provider{display:none}
+}
+
+/* — ≤1100 侧栏收窄（对齐 AppShell） — */
+@media (max-width:1100px){
+  .shell{grid-template-columns:208px minmax(0,1fr)}
+  .sidebar{width:208px;padding:20px 12px}
+}
+
+/* — <1024 滚动态：表头表体同一容器横向滚动，工具栏换行，底部分两行 — */
+@media (max-width:1023px){
+  #headLLM,#bodyLLM{min-width:880px}
+  #headTTS,#bodyTTS{min-width:920px}
+  .cols-llm{grid-template-columns:40px 160px minmax(200px,1fr) 92px 58px 58px 100px 124px}
+  .cols-tts{grid-template-columns:40px 160px minmax(200px,1fr) 92px 58px 58px 100px 84px 124px}
+  .toolbar{flex-wrap:wrap;row-gap:10px;padding:14px 0 12px}
+  .search{flex:1 1 100%;width:auto}
+  .toolbar-right{margin-left:auto}
+  .tfoot{height:auto;flex-direction:column;align-items:stretch;gap:8px;padding:10px 12px}
+  .pager{margin-left:0;justify-content:flex-end}
+  .tfoot .selbar{justify-content:flex-start}
+}
+
+/* — ≤760 抽屉态：侧栏移出屏幕，内容占满 — */
+@media (max-width:760px){
+  .shell{grid-template-columns:minmax(0,1fr)}
+  .sidebar{
+    position:fixed;left:0;top:0;bottom:0;width:min(82vw,300px);z-index:80;
+    transform:translateX(-105%);transition:transform .26s var(--ease);
+    box-shadow:18px 0 48px rgba(24,43,76,.18);
+  }
+  .sidebar.open{transform:none}
+  .nav-toggle{display:grid}
+  .nav-overlay{
+    display:block;position:fixed;inset:0;z-index:70;background:rgba(16,26,45,.34);
+    opacity:0;pointer-events:none;transition:opacity .24s var(--ease);
+  }
+  .nav-overlay.show{opacity:1;pointer-events:auto}
+  .topbar{height:60px;padding:0 14px}
+  .crumbs .crumb-root,.crumbs .crumb-sep{display:none}
+  .page{padding:0 14px 14px}
+  .head{padding:20px 0 16px}
+  .head h1{font-size:22px}
+}
+
+/* — 短屏（<820px 高）压缩纵向留白，保证分页仍可见 — */
+@media (max-height:820px){
+  .head{padding:20px 0 16px}
+  .toolbar{padding:14px 0 12px}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- ============ 全局侧边栏（与真实系统一致：logo + 两个导航项） ============ -->
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">CompanionCloud</span>
+    </div>
+
+    <nav class="nav" aria-label="主导航">
+      <button class="nav-item" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.34 1.87l.06.06a2 2 0 11-2.83 2.83l-.06-.06A1.7 1.7 0 0015 19.4a1.7 1.7 0 00-1 1.55V21a2 2 0 11-4 0v-.09A1.7 1.7 0 009 19.4a1.7 1.7 0 00-1.87.34l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.7 1.7 0 004.6 15a1.7 1.7 0 00-1.55-1H3a2 2 0 110-4h.09A1.7 1.7 0 004.6 9a1.7 1.7 0 00-.34-1.87l-.06-.06a2 2 0 112.83-2.83l.06.06A1.7 1.7 0 009 4.6 1.7 1.7 0 0010 3.05V3a2 2 0 114 0v.09A1.7 1.7 0 0015 4.6a1.7 1.7 0 001.87-.34l.06-.06a2 2 0 112.83 2.83l-.06.06A1.7 1.7 0 0019.4 9v.09A1.7 1.7 0 0021 10h.09a2 2 0 110 4H21a1.7 1.7 0 00-1.6 1z"/></svg>
+        <span>平台管理</span>
+      </button>
+      <button class="nav-item active" type="button" aria-current="page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2.5"/><rect x="9" y="9" width="6" height="6" rx="1.2"/><path d="M9 2v2.4M15 2v2.4M9 19.6V22M15 19.6V22M2 9h2.4M2 15h2.4M19.6 9H22M19.6 15H22"/></svg>
+        <span>模型服务</span>
+      </button>
+    </nav>
+  </aside>
+  <button class="nav-overlay" type="button" id="navOverlay" aria-label="关闭导航"></button>
+
+  <!-- ============ 主区域 ============ -->
+  <div class="main">
+
+    <!-- 顶栏：面包屑 + 用户 -->
+    <header class="topbar">
+      <button class="nav-toggle" type="button" id="navToggle" aria-label="打开导航">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <div class="crumbs">
+        <span class="crumb-root">平台控制台</span>
+        <svg class="crumb-sep" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+        <b>CompanionCloud</b>
+      </div>
+      <div class="topbar-right">
+        <button class="user-btn" type="button" title="admin">
+          <span class="user-avatar">a</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="page">
+
+      <!-- ---- 1. 标题区：仅标题，无副标题 / 无统计块 ---- -->
+      <div class="head">
+        <h1>模型服务</h1>
+      </div>
+
+      <!-- ---- 2. 类型切换：横向 Tab（替代原来的 176px 竖向标签栏） ---- -->
+      <nav class="tabs" role="tablist" aria-label="模型类型">
+        <button class="tab" type="button" role="tab" aria-selected="false">
+          <span>语音活动检测</span><span class="abbr">VAD</span><span class="cnt">2</span>
+        </button>
+        <button class="tab" type="button" role="tab" aria-selected="false">
+          <span>语音识别</span><span class="abbr">ASR</span><span class="cnt">4</span>
+        </button>
+        <button class="tab active" type="button" role="tab" aria-selected="true">
+          <span>大语言模型</span><span class="abbr">LLM</span><span class="cnt">24</span>
+        </button>
+        <button class="tab" type="button" role="tab" aria-selected="false">
+          <span>视觉大语言模型</span><span class="abbr">VLLM</span><span class="cnt">6</span>
+        </button>
+        <button class="tab" type="button" role="tab" aria-selected="false">
+          <span>意图识别</span><span class="abbr">INTENT</span><span class="cnt">3</span>
+        </button>
+        <button class="tab" type="button" role="tab" aria-selected="false" data-pane="tts" title="切换到语音合成：表格会多出「语音管理」列">
+          <span>语音合成</span><span class="abbr">TTS</span><span class="cnt">8</span>
+        </button>
+        <button class="tab" type="button" role="tab" aria-selected="false">
+          <span>记忆</span><span class="abbr">MEMORY</span><span class="cnt">2</span>
+        </button>
+        <button class="tab" type="button" role="tab" aria-selected="false">
+          <span>知识库</span><span class="abbr">RAG</span><span class="cnt">5</span>
+        </button>
+      </nav>
+
+      <!-- ---- 3. 工具栏：搜索 / 状态筛选 / 批量删除 / 新增 ---- -->
+      <div class="toolbar">
+        <label class="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+          <input type="text" placeholder="搜索模型名称或 ID" aria-label="搜索模型">
+          <kbd>/</kbd>
+        </label>
+
+        <div class="seg" role="group" aria-label="按连通状态筛选">
+          <button class="on" type="button">全部<span class="n">24</span></button>
+          <button type="button">异常<span class="n">2</span></button>
+          <button type="button">未测试<span class="n">7</span></button>
+        </div>
+
+        <div class="toolbar-right">
+          <button class="btn btn-primary" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            新增模型
+          </button>
+        </div>
+      </div>
+
+      <!-- ---- 4. 表格：LLM 视图 / TTS 视图（多一列「语音管理」），纯 class 切换 ---->
+      <div class="surface" role="table" aria-label="模型列表">
+
+        <div class="table-scroll">
+        <!-- 表头 A：大语言模型（9 列） -->
+        <div class="thead cols-llm" id="headLLM" role="row">
+          <div role="columnheader"><span class="ck" data-ck="all" role="checkbox" aria-checked="false" tabindex="0"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.4l2.6 2.6L10 3.4"/></svg></span></div>
+          <div role="columnheader" class="th">模型ID</div>
+          <div role="columnheader" class="th">模型名称</div>
+          <div role="columnheader" class="th">连通状态</div>
+          <div role="columnheader" class="th">供应商</div>
+          <div role="columnheader" class="th center">启用</div>
+          <div role="columnheader" class="th center">默认</div>
+          <div role="columnheader" class="th center" title="开启后，该模型出现在租户空间的可用模型列表中">空间可用<svg class="info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.4"/></svg></div>
+          <div role="columnheader" style="justify-content:flex-end;display:flex">操作</div>
+        </div>
+        <!-- 表头 B：语音合成（10 列，多「语音管理」） -->
+        <div class="thead cols-tts is-hidden" id="headTTS" role="row">
+          <div role="columnheader"><span class="ck" data-ck="all" role="checkbox" aria-checked="false" tabindex="0"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.4l2.6 2.6L10 3.4"/></svg></span></div>
+          <div role="columnheader" class="th">模型ID</div>
+          <div role="columnheader" class="th">模型名称</div>
+          <div role="columnheader" class="th">连通状态</div>
+          <div role="columnheader" class="th">供应商</div>
+          <div role="columnheader" class="th center">启用</div>
+          <div role="columnheader" class="th center">默认</div>
+          <div role="columnheader" class="th center" title="开启后，该模型出现在租户空间的可用模型列表中">空间可用<svg class="info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.4"/></svg></div>
+          <div role="columnheader" class="th center">语音管理</div>
+          <div role="columnheader" style="justify-content:flex-end;display:flex">操作</div>
+        </div>
+
+        <!-- 表体 A：大语言模型 -->
+        <div class="tbody" id="bodyLLM">
+          <div class="trow cols-llm " role="row">
+            <div class="cell"><span class="ck" data-ck="row" role="checkbox" aria-checked="false"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.4l2.6 2.6L10 3.4"/></svg></span></div>
+            <div class="cell"><div class="id-wrap"><span class="id mono" title="LLM_ChatGLM4">LLM_ChatGLM4</span><span class="copy" title="复制 ID"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></span></div></div>
+            <div class="cell"><div class="name-wrap"><span class="name" title="ChatGLM4">ChatGLM4</span></div></div>
+            <div class="status">
+              <div class="line"><span class="led pass"></span><span class="txt">通过</span></div>
+              <span class="time" title="5 分钟前">5 分钟前</span>
+            </div>
+            <div class="cell"><span class="provider" title="智谱AI">智谱AI</span></div>
+            <div class="cell center"><span class="sw on" role="switch" aria-checked="true"></span></div>
+            <div class="cell center"><span class="sw" role="switch" aria-checked="false"></span></div>
+            <div class="cell center space-cell"><span class="sw teal on" role="switch" aria-checked="true"></span><span class="space-name on" title="空间显示名：ChatGLM4">ChatGLM4</span></div>
+            <div class="cell"><div class="ops"><button class="op-test" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>测试</button><button class="op-ico" type="button" title="编辑"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 00-3-3L5 17z"/><path d="M14.5 6.5l3 3"/></svg></button><button class="op-ico" type="button" title="复制"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></button><button class="op-ico del" type="button" title="删除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.8 12.2a1.6 1.6 0 001.6 1.4h6.2a1.6 1.6 0 001.6-1.4L17.5 7"/></svg></button></div></div>
+          </div>
+          <div class="trow cols-llm " role="row">
+            <div class="cell"><span class="ck" data-ck="row" role="checkbox" aria-checked="false"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.4l2.6 2.6L10 3.4"/></svg></span></div>
+            <div class="cell"><div class="id-wrap"><span class="id mono" title="LLM_DeepSeekV3">LLM_DeepSeekV3</span><span class="copy" title="复制 ID"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></span></div></div>
+            <div class="cell"><div class="name-wrap"><span class="name" title="DeepSeek-V3">DeepSeek-V3</span></div></div>
+            <div class="status">
+              <div class="line"><span class="led pass"></span><span class="txt">通过</span></div>
+              <span class="time" title="1 小时前">1 小时前</span>
+            </div>
+            <div class="cell"><span class="provider" title="深度求索">深度求索</span></div>
+            <div class="cell center"><span class="sw on" role="switch" aria-checked="true"></span></div>
+            <div class="cell center"><span class="sw" role="switch" aria-checked="false"></span></div>
+            <div class="cell center space-cell"><span class="sw teal on" role="switch" aria-checked="true"></span><span class="space-name on" title="空间显示名：DeepSeek-V3">DeepSeek-V3</span></div>
+            <div class="cell"><div class="ops"><button class="op-test" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>测试</button><button class="op-ico" type="button" title="编辑"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 00-3-3L5 17z"/><path d="M14.5 6.5l3 3"/></svg></button><button class="op-ico" type="button" title="复制"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></button><button class="op-ico del" type="button" title="删除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.8 12.2a1.6 1.6 0 001.6 1.4h6.2a1.6 1.6 0 001.6-1.4L17.5 7"/></svg></button></div></div>
+          </div>
+          <div class="trow cols-llm is-selected" role="row">
+            <div class="cell"><span class="ck on" data-ck="row" role="checkbox" aria-checked="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.4l2.6 2.6L10 3.4"/></svg></span></div>
+            <div class="cell"><div class="id-wrap"><span class="id mono" title="LLM_QwenMax">LLM_QwenMax</span><span class="copy" title="复制 ID"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></span></div></div>
+            <div class="cell"><div class="name-wrap"><span class="name" title="Qwen-Max">Qwen-Max</span></div></div>
+            <div class="status">
+              <div class="line"><span class="led fail"></span><span class="txt">异常</span></div>
+              <span class="time" title="鉴权失败">鉴权失败</span>
+            </div>
+            <div class="cell"><span class="provider" title="阿里云百炼">阿里云百炼</span></div>
+            <div class="cell center"><span class="sw on" role="switch" aria-checked="true"></span></div>
+            <div class="cell center"><span class="sw" role="switch" aria-checked="false"></span></div>
+            <div class="cell center space-cell"><span class="sw teal" role="switch" aria-checked="false"></span><span class="space-name" title="未开放给空间使用">仅平台</span></div>
+            <div class="cell"><div class="ops"><button class="op-test" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>测试</button><button class="op-ico" type="button" title="编辑"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 00-3-3L5 17z"/><path d="M14.5 6.5l3 3"/></svg></button><button class="op-ico" type="button" title="复制"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></button><button class="op-ico del" type="button" title="删除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.8 12.2a1.6 1.6 0 001.6 1.4h6.2a1.6 1.6 0 001.6-1.4L17.5 7"/></svg></button></div></div>
+          </div>
+          <div class="trow cols-llm " role="row">
+            <div class="cell"><span class="ck" data-ck="row" role="checkbox" aria-checked="false"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.4l2.6 2.6L10 3.4"/></svg></span></div>
+            <div class="cell"><div class="id-wrap"><span class="id mono" title="LLM_OllamaQwen">LLM_OllamaQwen</span><span class="copy" title="复制 ID"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></span></div></div>
+            <div class="cell"><div class="name-wrap"><span class="name" title="Qwen2.5-14B-Instruct（本地量化）">Qwen2.5-14B-Instruct（本地量化）</span><span class="tag">本地</span></div></div>
+            <div class="status">
+              <div class="line"><span class="led idle"></span><span class="txt">未测</span></div>
+              <span class="time" title="尚未测试">尚未测试</span>
+            </div>
+            <div class="cell"><span class="provider" title="Ollama本地">Ollama本地</span></div>
+            <div class="cell center"><span class="sw" role="switch" aria-checked="false"></span></div>
+            <div class="cell center"><span class="sw" role="switch" aria-checked="false"></span></div>
+            <div class="cell center space-cell"><span class="sw teal" role="switch" aria-checked="false"></span><span class="space-name" title="未开放给空间使用">仅平台</span></div>
+            <div class="cell"><div class="ops"><button class="op-test" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>测试</button><button class="op-ico" type="button" title="编辑"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 00-3-3L5 17z"/><path d="M14.5 6.5l3 3"/></svg></button><button class="op-ico" type="button" title="复制"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></button><button class="op-ico del" type="button" title="删除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.8 12.2a1.6 1.6 0 001.6 1.4h6.2a1.6 1.6 0 001.6-1.4L17.5 7"/></svg></button></div></div>
+          </div>
+          <div class="trow cols-llm " role="row">
+            <div class="cell"><span class="ck" data-ck="row" role="checkbox" aria-checked="false"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.4l2.6 2.6L10 3.4"/></svg></span></div>
+            <div class="cell"><div class="id-wrap"><span class="id mono" title="LLM_MoonshotV1">LLM_MoonshotV1</span><span class="copy" title="复制 ID"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></span></div></div>
+            <div class="cell"><div class="name-wrap"><span class="name" title="Moonshot-v1-128K">Moonshot-v1-128K</span></div></div>
+            <div class="status">
+              <div class="line"><span class="led running"></span><span class="txt">测试中</span></div>
+              <span class="time" title="连接中 3s">连接中 3s</span>
+            </div>
+            <div class="cell"><span class="provider" title="月之暗面">月之暗面</span></div>
+            <div class="cell center"><span class="sw on" role="switch" aria-checked="true"></span></div>
+            <div class="cell center"><span class="sw" role="switch" aria-checked="false"></span></div>
+            <div class="cell center space-cell"><span class="sw teal on" role="switch" aria-checked="true"></span><span class="space-name on" title="空间显示名：Moonshot">Moonshot</span></div>
+            <div class="cell"><div class="ops"><button class="op-test" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>测试</button><button class="op-ico" type="button" title="编辑"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 00-3-3L5 17z"/><path d="M14.5 6.5l3 3"/></svg></button><button class="op-ico" type="button" title="复制"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></button><button class="op-ico del" type="button" title="删除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.8 12.2a1.6 1.6 0 001.6 1.4h6.2a1.6 1.6 0 001.6-1.4L17.5 7"/></svg></button></div></div>
+          </div>
+          <div class="trow cols-llm " role="row">
+            <div class="cell"><span class="ck" data-ck="row" role="checkbox" aria-checked="false"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.4l2.6 2.6L10 3.4"/></svg></span></div>
+            <div class="cell"><div class="id-wrap"><span class="id mono" title="LLM_Baichuan4">LLM_Baichuan4</span><span class="copy" title="复制 ID"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></span></div></div>
+            <div class="cell"><div class="name-wrap"><span class="name" title="Baichuan4">Baichuan4</span></div></div>
+            <div class="status">
+              <div class="line"><span class="led idle"></span><span class="txt">未测</span></div>
+              <span class="time" title="尚未测试">尚未测试</span>
+            </div>
+            <div class="cell"><span class="provider" title="百川智能">百川智能</span></div>
+            <div class="cell center"><span class="sw" role="switch" aria-checked="false"></span></div>
+            <div class="cell center"><span class="sw" role="switch" aria-checked="false"></span></div>
+            <div class="cell center space-cell"><span class="sw teal" role="switch" aria-checked="false"></span><span class="space-name" title="未开放给空间使用">仅平台</span></div>
+            <div class="cell"><div class="ops"><button class="op-test" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>测试</button><button class="op-ico" type="button" title="编辑"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 00-3-3L5 17z"/><path d="M14.5 6.5l3 3"/></svg></button><button class="op-ico" type="button" title="复制"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></button><button class="op-ico del" type="button" title="删除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.8 12.2a1.6 1.6 0 001.6 1.4h6.2a1.6 1.6 0 001.6-1.4L17.5 7"/></svg></button></div></div>
+          </div>
+          <div class="trow cols-llm " role="row">
+            <div class="cell"><span class="ck" data-ck="row" role="checkbox" aria-checked="false"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.4l2.6 2.6L10 3.4"/></svg></span></div>
+            <div class="cell"><div class="id-wrap"><span class="id mono" title="LLM_ChatGLM4Air">LLM_ChatGLM4Air</span><span class="copy" title="复制 ID"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></span></div></div>
+            <div class="cell"><div class="name-wrap"><span class="name" title="GLM-4-Air">GLM-4-Air</span></div></div>
+            <div class="status">
+              <div class="line"><span class="led pass"></span><span class="txt">通过</span></div>
+              <span class="time" title="3 小时前">3 小时前</span>
+            </div>
+            <div class="cell"><span class="provider" title="智谱AI">智谱AI</span></div>
+            <div class="cell center"><span class="sw on" role="switch" aria-checked="true"></span></div>
+            <div class="cell center"><span class="sw" role="switch" aria-checked="false"></span></div>
+            <div class="cell center space-cell"><span class="sw teal on" role="switch" aria-checked="true"></span><span class="space-name on" title="空间显示名：GLM-4-Air">GLM-4-Air</span></div>
+            <div class="cell"><div class="ops"><button class="op-test" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>测试</button><button class="op-ico" type="button" title="编辑"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 00-3-3L5 17z"/><path d="M14.5 6.5l3 3"/></svg></button><button class="op-ico" type="button" title="复制"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></button><button class="op-ico del" type="button" title="删除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.8 12.2a1.6 1.6 0 001.6 1.4h6.2a1.6 1.6 0 001.6-1.4L17.5 7"/></svg></button></div></div>
+          </div>
+          <div class="trow cols-llm " role="row">
+            <div class="cell"><span class="ck" data-ck="row" role="checkbox" aria-checked="false"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.4l2.6 2.6L10 3.4"/></svg></span></div>
+            <div class="cell"><div class="id-wrap"><span class="id mono" title="LLM_DeepSeekR1">LLM_DeepSeekR1</span><span class="copy" title="复制 ID"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></span></div></div>
+            <div class="cell"><div class="name-wrap"><span class="name" title="DeepSeek-R1">DeepSeek-R1</span><span class="tag">默认</span></div></div>
+            <div class="status">
+              <div class="line"><span class="led pass"></span><span class="txt">通过</span></div>
+              <span class="time" title="12 分钟前">12 分钟前</span>
+            </div>
+            <div class="cell"><span class="provider" title="深度求索">深度求索</span></div>
+            <div class="cell center"><span class="tip-wrap" title="默认模型不可禁用"><span class="sw locked on" role="switch" aria-checked="true"></span><svg class="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="9.5" rx="2.2"/><path d="M8.5 10.5V7.8a3.5 3.5 0 017 0v2.7"/></svg><span class="tip" role="tooltip">默认模型不可禁用</span></span></div>
+            <div class="cell center"><span class="sw on" role="switch" aria-checked="true"></span></div>
+            <div class="cell center space-cell"><span class="sw teal on" role="switch" aria-checked="true"></span><span class="space-name on" title="空间显示名：DeepSeek-R1">DeepSeek-R1</span></div>
+            <div class="cell"><div class="ops"><button class="op-test" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>测试</button><button class="op-ico" type="button" title="编辑"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 00-3-3L5 17z"/><path d="M14.5 6.5l3 3"/></svg></button><button class="op-ico" type="button" title="复制"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></button><button class="op-ico del" type="button" title="删除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.8 12.2a1.6 1.6 0 001.6 1.4h6.2a1.6 1.6 0 001.6-1.4L17.5 7"/></svg></button></div></div>
+          </div>
+          <div class="trow cols-llm " role="row">
+            <div class="cell"><span class="ck" data-ck="row" role="checkbox" aria-checked="false"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.4l2.6 2.6L10 3.4"/></svg></span></div>
+            <div class="cell"><div class="id-wrap"><span class="id mono" title="LLM_QwenPlusLongContext_20241101">LLM_QwenPlusLongContext_20241101</span><span class="copy" title="复制 ID"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></span></div></div>
+            <div class="cell"><div class="name-wrap"><span class="name" title="Qwen-Plus-long-context-2024-11-01">Qwen-Plus-long-context-2024-11-01</span></div></div>
+            <div class="status">
+              <div class="line"><span class="led fail"></span><span class="txt">异常</span></div>
+              <span class="time" title="请求超时">请求超时</span>
+            </div>
+            <div class="cell"><span class="provider" title="阿里云百炼">阿里云百炼</span></div>
+            <div class="cell center"><span class="sw on" role="switch" aria-checked="true"></span></div>
+            <div class="cell center"><span class="sw" role="switch" aria-checked="false"></span></div>
+            <div class="cell center space-cell"><span class="sw teal" role="switch" aria-checked="false"></span><span class="space-name" title="未开放给空间使用">仅平台</span></div>
+            <div class="cell"><div class="ops"><button class="op-test" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>测试</button><button class="op-ico" type="button" title="编辑"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 00-3-3L5 17z"/><path d="M14.5 6.5l3 3"/></svg></button><button class="op-ico" type="button" title="复制"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></button><button class="op-ico del" type="button" title="删除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.8 12.2a1.6 1.6 0 001.6 1.4h6.2a1.6 1.6 0 001.6-1.4L17.5 7"/></svg></button></div></div>
+          </div>
+          <div class="trow cols-llm " role="row">
+            <div class="cell"><span class="ck" data-ck="row" role="checkbox" aria-checked="false"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.4l2.6 2.6L10 3.4"/></svg></span></div>
+            <div class="cell"><div class="id-wrap"><span class="id mono" title="LLM_YiLarge">LLM_YiLarge</span><span class="copy" title="复制 ID"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></span></div></div>
+            <div class="cell"><div class="name-wrap"><span class="name" title="Yi-Large">Yi-Large</span></div></div>
+            <div class="status">
+              <div class="line"><span class="led idle"></span><span class="txt">未测</span></div>
+              <span class="time" title="尚未测试">尚未测试</span>
+            </div>
+            <div class="cell"><span class="provider" title="零一万物">零一万物</span></div>
+            <div class="cell center"><span class="sw" role="switch" aria-checked="false"></span></div>
+            <div class="cell center"><span class="sw" role="switch" aria-checked="false"></span></div>
+            <div class="cell center space-cell"><span class="sw teal" role="switch" aria-checked="false"></span><span class="space-name" title="未开放给空间使用">仅平台</span></div>
+            <div class="cell"><div class="ops"><button class="op-test" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>测试</button><button class="op-ico" type="button" title="编辑"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 00-3-3L5 17z"/><path d="M14.5 6.5l3 3"/></svg></button><button class="op-ico" type="button" title="复制"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></button><button class="op-ico del" type="button" title="删除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.8 12.2a1.6 1.6 0 001.6 1.4h6.2a1.6 1.6 0 001.6-1.4L17.5 7"/></svg></button></div></div>
+          </div>
+        </div>
+
+        <!-- 表体 B：语音合成（含「语音管理」按钮） -->
+        <div class="tbody is-hidden" id="bodyTTS">
+          <div class="trow cols-tts " role="row">
+            <div class="cell"><span class="ck" data-ck="row" role="checkbox" aria-checked="false"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.4l2.6 2.6L10 3.4"/></svg></span></div>
+            <div class="cell"><div class="id-wrap"><span class="id mono" title="TTS_CosyVoice2">TTS_CosyVoice2</span><span class="copy" title="复制 ID"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></span></div></div>
+            <div class="cell"><div class="name-wrap"><span class="name" title="CosyVoice-2">CosyVoice-2</span></div></div>
+            <div class="status">
+              <div class="line"><span class="led pass"></span><span class="txt">通过</span></div>
+              <span class="time" title="8 分钟前">8 分钟前</span>
+            </div>
+            <div class="cell"><span class="provider" title="阿里云百炼">阿里云百炼</span></div>
+            <div class="cell center"><span class="sw on" role="switch" aria-checked="true"></span></div>
+            <div class="cell center"><span class="sw" role="switch" aria-checked="false"></span></div>
+            <div class="cell center space-cell"><span class="sw teal on" role="switch" aria-checked="true"></span><span class="space-name on" title="空间显示名：小云">小云</span></div>
+            <div class="cell center"><button class="voice-btn" type="button">语音管理</button></div>
+            <div class="cell"><div class="ops"><button class="op-test" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>测试</button><button class="op-ico" type="button" title="编辑"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 00-3-3L5 17z"/><path d="M14.5 6.5l3 3"/></svg></button><button class="op-ico" type="button" title="复制"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></button><button class="op-ico del" type="button" title="删除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.8 12.2a1.6 1.6 0 001.6 1.4h6.2a1.6 1.6 0 001.6-1.4L17.5 7"/></svg></button></div></div>
+          </div>
+          <div class="trow cols-tts " role="row">
+            <div class="cell"><span class="ck" data-ck="row" role="checkbox" aria-checked="false"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.4l2.6 2.6L10 3.4"/></svg></span></div>
+            <div class="cell"><div class="id-wrap"><span class="id mono" title="TTS_Doubao">TTS_Doubao</span><span class="copy" title="复制 ID"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></span></div></div>
+            <div class="cell"><div class="name-wrap"><span class="name" title="豆包语音合成">豆包语音合成</span></div></div>
+            <div class="status">
+              <div class="line"><span class="led pass"></span><span class="txt">通过</span></div>
+              <span class="time" title="40 分钟前">40 分钟前</span>
+            </div>
+            <div class="cell"><span class="provider" title="火山引擎">火山引擎</span></div>
+            <div class="cell center"><span class="sw on" role="switch" aria-checked="true"></span></div>
+            <div class="cell center"><span class="sw" role="switch" aria-checked="false"></span></div>
+            <div class="cell center space-cell"><span class="sw teal on" role="switch" aria-checked="true"></span><span class="space-name on" title="空间显示名：灿灿">灿灿</span></div>
+            <div class="cell center"><button class="voice-btn" type="button">语音管理</button></div>
+            <div class="cell"><div class="ops"><button class="op-test" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>测试</button><button class="op-ico" type="button" title="编辑"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 00-3-3L5 17z"/><path d="M14.5 6.5l3 3"/></svg></button><button class="op-ico" type="button" title="复制"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></button><button class="op-ico del" type="button" title="删除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.8 12.2a1.6 1.6 0 001.6 1.4h6.2a1.6 1.6 0 001.6-1.4L17.5 7"/></svg></button></div></div>
+          </div>
+          <div class="trow cols-tts " role="row">
+            <div class="cell"><span class="ck" data-ck="row" role="checkbox" aria-checked="false"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.4l2.6 2.6L10 3.4"/></svg></span></div>
+            <div class="cell"><div class="id-wrap"><span class="id mono" title="TTS_Xunfei">TTS_Xunfei</span><span class="copy" title="复制 ID"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></span></div></div>
+            <div class="cell"><div class="name-wrap"><span class="name" title="讯飞在线合成">讯飞在线合成</span></div></div>
+            <div class="status">
+              <div class="line"><span class="led fail"></span><span class="txt">异常</span></div>
+              <span class="time" title="签名校验失败">签名校验失败</span>
+            </div>
+            <div class="cell"><span class="provider" title="讯飞开放平台">讯飞开放平台</span></div>
+            <div class="cell center"><span class="sw on" role="switch" aria-checked="true"></span></div>
+            <div class="cell center"><span class="sw" role="switch" aria-checked="false"></span></div>
+            <div class="cell center space-cell"><span class="sw teal" role="switch" aria-checked="false"></span><span class="space-name" title="未开放给空间使用">仅平台</span></div>
+            <div class="cell center"><button class="voice-btn" type="button">语音管理</button></div>
+            <div class="cell"><div class="ops"><button class="op-test" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>测试</button><button class="op-ico" type="button" title="编辑"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 00-3-3L5 17z"/><path d="M14.5 6.5l3 3"/></svg></button><button class="op-ico" type="button" title="复制"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></button><button class="op-ico del" type="button" title="删除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.8 12.2a1.6 1.6 0 001.6 1.4h6.2a1.6 1.6 0 001.6-1.4L17.5 7"/></svg></button></div></div>
+          </div>
+          <div class="trow cols-tts " role="row">
+            <div class="cell"><span class="ck" data-ck="row" role="checkbox" aria-checked="false"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.4l2.6 2.6L10 3.4"/></svg></span></div>
+            <div class="cell"><div class="id-wrap"><span class="id mono" title="TTS_MiniMax">TTS_MiniMax</span><span class="copy" title="复制 ID"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></span></div></div>
+            <div class="cell"><div class="name-wrap"><span class="name" title="MiniMax-Speech">MiniMax-Speech</span></div></div>
+            <div class="status">
+              <div class="line"><span class="led running"></span><span class="txt">测试中</span></div>
+              <span class="time" title="连接中 2s">连接中 2s</span>
+            </div>
+            <div class="cell"><span class="provider" title="MiniMax">MiniMax</span></div>
+            <div class="cell center"><span class="sw on" role="switch" aria-checked="true"></span></div>
+            <div class="cell center"><span class="sw" role="switch" aria-checked="false"></span></div>
+            <div class="cell center space-cell"><span class="sw teal on" role="switch" aria-checked="true"></span><span class="space-name on" title="空间显示名：海螺">海螺</span></div>
+            <div class="cell center"><button class="voice-btn" type="button">语音管理</button></div>
+            <div class="cell"><div class="ops"><button class="op-test" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>测试</button><button class="op-ico" type="button" title="编辑"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 00-3-3L5 17z"/><path d="M14.5 6.5l3 3"/></svg></button><button class="op-ico" type="button" title="复制"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></button><button class="op-ico del" type="button" title="删除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.8 12.2a1.6 1.6 0 001.6 1.4h6.2a1.6 1.6 0 001.6-1.4L17.5 7"/></svg></button></div></div>
+          </div>
+          <div class="trow cols-tts " role="row">
+            <div class="cell"><span class="ck" data-ck="row" role="checkbox" aria-checked="false"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.4l2.6 2.6L10 3.4"/></svg></span></div>
+            <div class="cell"><div class="id-wrap"><span class="id mono" title="TTS_IndexTTS">TTS_IndexTTS</span><span class="copy" title="复制 ID"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></span></div></div>
+            <div class="cell"><div class="name-wrap"><span class="name" title="IndexTTS-1.5">IndexTTS-1.5</span><span class="tag">本地</span></div></div>
+            <div class="status">
+              <div class="line"><span class="led idle"></span><span class="txt">未测</span></div>
+              <span class="time" title="尚未测试">尚未测试</span>
+            </div>
+            <div class="cell"><span class="provider" title="本地部署">本地部署</span></div>
+            <div class="cell center"><span class="sw" role="switch" aria-checked="false"></span></div>
+            <div class="cell center"><span class="sw" role="switch" aria-checked="false"></span></div>
+            <div class="cell center space-cell"><span class="sw teal" role="switch" aria-checked="false"></span><span class="space-name" title="未开放给空间使用">仅平台</span></div>
+            <div class="cell center"><button class="voice-btn" type="button">语音管理</button></div>
+            <div class="cell"><div class="ops"><button class="op-test" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>测试</button><button class="op-ico" type="button" title="编辑"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 00-3-3L5 17z"/><path d="M14.5 6.5l3 3"/></svg></button><button class="op-ico" type="button" title="复制"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></button><button class="op-ico del" type="button" title="删除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.8 12.2a1.6 1.6 0 001.6 1.4h6.2a1.6 1.6 0 001.6-1.4L17.5 7"/></svg></button></div></div>
+          </div>
+          <div class="trow cols-tts " role="row">
+            <div class="cell"><span class="ck" data-ck="row" role="checkbox" aria-checked="false"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.4l2.6 2.6L10 3.4"/></svg></span></div>
+            <div class="cell"><div class="id-wrap"><span class="id mono" title="TTS_AzureNeural">TTS_AzureNeural</span><span class="copy" title="复制 ID"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></span></div></div>
+            <div class="cell"><div class="name-wrap"><span class="name" title="Azure-Neural-TTS">Azure-Neural-TTS</span></div></div>
+            <div class="status">
+              <div class="line"><span class="led pass"></span><span class="txt">通过</span></div>
+              <span class="time" title="昨天 17:42">昨天 17:42</span>
+            </div>
+            <div class="cell"><span class="provider" title="微软 Azure">微软 Azure</span></div>
+            <div class="cell center"><span class="sw on" role="switch" aria-checked="true"></span></div>
+            <div class="cell center"><span class="sw" role="switch" aria-checked="false"></span></div>
+            <div class="cell center space-cell"><span class="sw teal on" role="switch" aria-checked="true"></span><span class="space-name on" title="空间显示名：晓晓">晓晓</span></div>
+            <div class="cell center"><button class="voice-btn" type="button">语音管理</button></div>
+            <div class="cell"><div class="ops"><button class="op-test" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>测试</button><button class="op-ico" type="button" title="编辑"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 00-3-3L5 17z"/><path d="M14.5 6.5l3 3"/></svg></button><button class="op-ico" type="button" title="复制"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></button><button class="op-ico del" type="button" title="删除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.8 12.2a1.6 1.6 0 001.6 1.4h6.2a1.6 1.6 0 001.6-1.4L17.5 7"/></svg></button></div></div>
+          </div>
+          <div class="trow cols-tts " role="row">
+            <div class="cell"><span class="ck" data-ck="row" role="checkbox" aria-checked="false"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.4l2.6 2.6L10 3.4"/></svg></span></div>
+            <div class="cell"><div class="id-wrap"><span class="id mono" title="TTS_FishSpeech">TTS_FishSpeech</span><span class="copy" title="复制 ID"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></span></div></div>
+            <div class="cell"><div class="name-wrap"><span class="name" title="Fish-Speech-1.5">Fish-Speech-1.5</span><span class="tag">本地</span></div></div>
+            <div class="status">
+              <div class="line"><span class="led idle"></span><span class="txt">未测</span></div>
+              <span class="time" title="尚未测试">尚未测试</span>
+            </div>
+            <div class="cell"><span class="provider" title="本地部署">本地部署</span></div>
+            <div class="cell center"><span class="sw" role="switch" aria-checked="false"></span></div>
+            <div class="cell center"><span class="sw" role="switch" aria-checked="false"></span></div>
+            <div class="cell center space-cell"><span class="sw teal" role="switch" aria-checked="false"></span><span class="space-name" title="未开放给空间使用">仅平台</span></div>
+            <div class="cell center"><button class="voice-btn" type="button">语音管理</button></div>
+            <div class="cell"><div class="ops"><button class="op-test" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>测试</button><button class="op-ico" type="button" title="编辑"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 00-3-3L5 17z"/><path d="M14.5 6.5l3 3"/></svg></button><button class="op-ico" type="button" title="复制"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></button><button class="op-ico del" type="button" title="删除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.8 12.2a1.6 1.6 0 001.6 1.4h6.2a1.6 1.6 0 001.6-1.4L17.5 7"/></svg></button></div></div>
+          </div>
+          <div class="trow cols-tts " role="row">
+            <div class="cell"><span class="ck" data-ck="row" role="checkbox" aria-checked="false"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.4l2.6 2.6L10 3.4"/></svg></span></div>
+            <div class="cell"><div class="id-wrap"><span class="id mono" title="TTS_CosyVoice2Clone">TTS_CosyVoice2Clone</span><span class="copy" title="复制 ID"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></span></div></div>
+            <div class="cell"><div class="name-wrap"><span class="name" title="CosyVoice-2 克隆音色">CosyVoice-2 克隆音色</span><span class="tag">默认</span></div></div>
+            <div class="status">
+              <div class="line"><span class="led pass"></span><span class="txt">通过</span></div>
+              <span class="time" title="25 分钟前">25 分钟前</span>
+            </div>
+            <div class="cell"><span class="provider" title="阿里云百炼">阿里云百炼</span></div>
+            <div class="cell center"><span class="tip-wrap" title="默认模型不可禁用"><span class="sw locked on" role="switch" aria-checked="true"></span><svg class="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="9.5" rx="2.2"/><path d="M8.5 10.5V7.8a3.5 3.5 0 017 0v2.7"/></svg><span class="tip" role="tooltip">默认模型不可禁用</span></span></div>
+            <div class="cell center"><span class="sw on" role="switch" aria-checked="true"></span></div>
+            <div class="cell center space-cell"><span class="sw teal on" role="switch" aria-checked="true"></span><span class="space-name on" title="空间显示名：我的音色">我的音色</span></div>
+            <div class="cell center"><button class="voice-btn" type="button">语音管理</button></div>
+            <div class="cell"><div class="ops"><button class="op-test" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>测试</button><button class="op-ico" type="button" title="编辑"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 00-3-3L5 17z"/><path d="M14.5 6.5l3 3"/></svg></button><button class="op-ico" type="button" title="复制"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></button><button class="op-ico del" type="button" title="删除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.8 12.2a1.6 1.6 0 001.6 1.4h6.2a1.6 1.6 0 001.6-1.4L17.5 7"/></svg></button></div></div>
+          </div>
+          <div class="trow cols-tts " role="row">
+            <div class="cell"><span class="ck" data-ck="row" role="checkbox" aria-checked="false"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.4l2.6 2.6L10 3.4"/></svg></span></div>
+            <div class="cell"><div class="id-wrap"><span class="id mono" title="TTS_VolcClone">TTS_VolcClone</span><span class="copy" title="复制 ID"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></span></div></div>
+            <div class="cell"><div class="name-wrap"><span class="name" title="豆包声音复刻">豆包声音复刻</span></div></div>
+            <div class="status">
+              <div class="line"><span class="led pass"></span><span class="txt">通过</span></div>
+              <span class="time" title="2 小时前">2 小时前</span>
+            </div>
+            <div class="cell"><span class="provider" title="火山引擎">火山引擎</span></div>
+            <div class="cell center"><span class="sw on" role="switch" aria-checked="true"></span></div>
+            <div class="cell center"><span class="sw" role="switch" aria-checked="false"></span></div>
+            <div class="cell center space-cell"><span class="sw teal on" role="switch" aria-checked="true"></span><span class="space-name on" title="空间显示名：我的声音">我的声音</span></div>
+            <div class="cell center"><button class="voice-btn" type="button">语音管理</button></div>
+            <div class="cell"><div class="ops"><button class="op-test" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>测试</button><button class="op-ico" type="button" title="编辑"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 00-3-3L5 17z"/><path d="M14.5 6.5l3 3"/></svg></button><button class="op-ico" type="button" title="复制"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></button><button class="op-ico del" type="button" title="删除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.8 12.2a1.6 1.6 0 001.6 1.4h6.2a1.6 1.6 0 001.6-1.4L17.5 7"/></svg></button></div></div>
+          </div>
+          <div class="trow cols-tts " role="row">
+            <div class="cell"><span class="ck" data-ck="row" role="checkbox" aria-checked="false"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.4l2.6 2.6L10 3.4"/></svg></span></div>
+            <div class="cell"><div class="id-wrap"><span class="id mono" title="TTS_Spark">TTS_Spark</span><span class="copy" title="复制 ID"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></span></div></div>
+            <div class="cell"><div class="name-wrap"><span class="name" title="星火语音合成">星火语音合成</span></div></div>
+            <div class="status">
+              <div class="line"><span class="led idle"></span><span class="txt">未测</span></div>
+              <span class="time" title="尚未测试">尚未测试</span>
+            </div>
+            <div class="cell"><span class="provider" title="科大讯飞">科大讯飞</span></div>
+            <div class="cell center"><span class="sw" role="switch" aria-checked="false"></span></div>
+            <div class="cell center"><span class="sw" role="switch" aria-checked="false"></span></div>
+            <div class="cell center space-cell"><span class="sw teal" role="switch" aria-checked="false"></span><span class="space-name" title="未开放给空间使用">仅平台</span></div>
+            <div class="cell center"><button class="voice-btn" type="button">语音管理</button></div>
+            <div class="cell"><div class="ops"><button class="op-test" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>测试</button><button class="op-ico" type="button" title="编辑"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 00-3-3L5 17z"/><path d="M14.5 6.5l3 3"/></svg></button><button class="op-ico" type="button" title="复制"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3"/></svg></button><button class="op-ico del" type="button" title="删除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.8 12.2a1.6 1.6 0 001.6 1.4h6.2a1.6 1.6 0 001.6-1.4L17.5 7"/></svg></button></div></div>
+          </div>
+        </div>
+
+        <!-- 空状态（本稿未展示，供开发参考）
+        <div class="empty">
+          <span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="M4 10h16M9 15h6"/></svg></span>
+          <h3>该类型下还没有模型配置</h3>
+          <p>新增模型后即可测试连通性并开放给空间使用</p>
+          <button class="btn btn-primary" type="button">新增模型</button>
+        </div>
+        -->
+
+
+        </div><!-- /table-scroll -->
+
+        <!-- ---- 5. 分页 + 批量操作 ---- -->
+        <div class="tfoot">
+          <div class="selbar">
+            <span>已选 <b id="selCount">1</b> 项</span>
+            <button class="link" type="button" id="clearSel">取消选择</button>
+            <span class="vline"></span>
+            <button class="link danger" type="button" id="batchDelete">批量删除</button>
+          </div>
+          <div class="pager">
+            <span class="total">共 24 条</span>
+            <button class="size" type="button">10 条/页
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+            </button>
+            <div class="pages">
+              <button class="pg nav" type="button" disabled aria-label="上一页">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
+              </button>
+              <button class="pg on" type="button">1</button>
+              <button class="pg" type="button">2</button>
+              <button class="pg" type="button">3</button>
+              <button class="pg nav" type="button" aria-label="下一页">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+/* 仅演示交互状态；迁移到 Vue 时全部由 Element UI 的 activeTab / selection / el-switch 接管
+   —— 两张表体（LLM / TTS）对应 v-if="activeTab === 'tts'" 的条件列「语音管理」 */
+(function () {
+  var PANES = { llm: { head: 'headLLM', body: 'bodyLLM' }, tts: { head: 'headTTS', body: 'bodyTTS' } };
+  var selCount = document.getElementById('selCount');
+  var batchBtn = document.getElementById('batchDelete');
+  var surface = document.querySelector('.surface');
+
+  function current() {
+    return document.getElementById('bodyLLM').classList.contains('is-hidden') ? 'tts' : 'llm';
+  }
+  function els(k) {
+    return { head: document.getElementById(PANES[k].head), body: document.getElementById(PANES[k].body) };
+  }
+  function rowsOf(body) {
+    return Array.prototype.slice.call(body.querySelectorAll('.trow'));
+  }
+
+  // 已选计数 / 表头全选态 / 批量删除可用态（始终只统计当前可见的表体）
+  function sync() {
+    var p = els(current()), rows = rowsOf(p.body);
+    var n = rows.filter(function (r) { return r.classList.contains('is-selected'); }).length;
+    selCount.textContent = n;
+    batchBtn.disabled = n === 0;
+    rows.forEach(function (r) {
+      var on = r.classList.contains('is-selected');
+      var ck = r.querySelector('.ck');
+      ck.classList.toggle('on', on);
+      ck.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+    var all = p.head.querySelector('.ck');
+    var allOn = rows.length > 0 && n === rows.length;
+    all.classList.toggle('on', allOn);
+    all.setAttribute('aria-checked', allOn ? 'true' : 'false');
+  }
+
+  // 类型切换：TTS 使用带「语音管理」列的表体，其余类型回到通用表体
+  function setPane(k) {
+    ['llm', 'tts'].forEach(function (key) {
+      var e = els(key), hidden = key !== k;
+      e.head.classList.toggle('is-hidden', hidden);
+      e.body.classList.toggle('is-hidden', hidden);
+    });
+    sync();
+  }
+
+  document.querySelectorAll('.tab').forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      document.querySelectorAll('.tab').forEach(function (t) {
+        t.classList.remove('active');
+        t.setAttribute('aria-selected', 'false');
+      });
+      tab.classList.add('active');
+      tab.setAttribute('aria-selected', 'true');
+      setPane(tab.getAttribute('data-pane') || 'llm');
+    });
+  });
+
+  // 分段筛选（视觉）
+  document.querySelectorAll('.seg button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('.seg button').forEach(function (x) { x.classList.remove('on'); });
+      b.classList.add('on');
+    });
+  });
+
+  // 行选择 / 表头全选 / 开关（事件委托，两个表体共用）
+  surface.addEventListener('click', function (e) {
+    var ck = e.target.closest ? e.target.closest('.ck') : null;
+    var sw = e.target.closest ? e.target.closest('.sw') : null;
+
+    if (ck) {
+      var body = els(current()).body;
+      if (ck.getAttribute('data-ck') === 'all') {
+        var rows = rowsOf(body);
+        var allOn = rows.every(function (r) { return r.classList.contains('is-selected'); });
+        rows.forEach(function (r) { r.classList.toggle('is-selected', !allOn); });
+      } else {
+        var row = ck.closest('.trow');
+        if (row) row.classList.toggle('is-selected');
+      }
+      sync();
+      return;
+    }
+
+    // 默认模型的启用开关为锁定态：点击无效（生产环境 el-switch :disabled + el-tooltip）
+    if (sw && !sw.classList.contains('locked')) {
+      sw.classList.toggle('on');
+      sw.setAttribute('aria-checked', sw.classList.contains('on') ? 'true' : 'false');
+    }
+  });
+
+  document.getElementById('clearSel').addEventListener('click', function () {
+    rowsOf(els(current()).body).forEach(function (r) { r.classList.remove('is-selected'); });
+    sync();
+  });
+
+  sync();
+})();
+
+// 窄屏抽屉（≤760，与 AppShell 一致）
+(function () {
+  var sidebar = document.querySelector('.sidebar');
+  var toggle = document.getElementById('navToggle');
+  var overlay = document.getElementById('navOverlay');
+  if (!toggle) return;
+  function close() {
+    sidebar.classList.remove('open');
+    overlay.classList.remove('show');
+  }
+  toggle.addEventListener('click', function () {
+    sidebar.classList.toggle('open');
+    overlay.classList.toggle('show');
+  });
+  overlay.addEventListener('click', close);
+  window.addEventListener('resize', function () {
+    if (window.innerWidth > 760) close();
+  });
+})();
+
+// Tab 栏：滚轮转横向滚动 + 选中项自动滚入视野
+(function () {
+  var tabs = document.querySelector('.tabs');
+  if (!tabs) return;
+  tabs.addEventListener('wheel', function (e) {
+    if (tabs.scrollWidth <= tabs.clientWidth) return;
+    if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+    tabs.scrollLeft += e.deltaY;
+    e.preventDefault();
+  }, { passive: false });
+  document.querySelectorAll('.tab').forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      tab.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+    });
+  });
+})();
+
+</script>
+</body>
+</html>

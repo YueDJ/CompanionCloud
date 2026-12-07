@@ -1741,4 +1741,11 @@ export default {
   'modelConfig.testDialog.defaultTts': '你好，这是语音合成连通性测试。',
   'modelConfig.testDialog.defaultMemory': '用户喜欢吃什么',
   'modelConfig.testDialog.defaultRag': '产品保修政策是什么',
+  'modelConfig.pageTitle': '模型服务',
+  'modelConfig.addModel': '新增模型',
+  'modelConfig.selectedCount': '已选 {count} 项',
+  'modelConfig.clearSelection': '取消选择',
+  'modelConfig.defaultTag': '默认',
+  'modelConfig.emptyText': '暂无模型',
+  'modelConfig.enabled': '启用',
 }

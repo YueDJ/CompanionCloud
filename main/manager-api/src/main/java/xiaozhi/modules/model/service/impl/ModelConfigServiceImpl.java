@@ -158,8 +158,9 @@ public class ModelConfigServiceImpl extends BaseServiceImpl<ModelConfigDao, Mode
         long pageSize = Long.parseLong(limit);
         Page<ModelConfigEntity> pageInfo = new Page<>(curPage, pageSize);
 
-        // 添加排序规则：先按is_enabled降序，再按sort升序
-        pageInfo.addOrder(OrderItem.desc("is_enabled"), OrderItem.asc("sort"));
+        // 排序只按 sort、model_code：不再按 is_enabled 排序，
+        // 否则启用/禁用后该行会立刻跳到列表另一处，操作时容易误触
+        pageInfo.addOrder(OrderItem.asc("sort"), OrderItem.asc("model_code"));
 
         IPage<ModelConfigEntity> modelConfigEntityIPage = modelConfigDao.selectPage(
                 pageInfo,

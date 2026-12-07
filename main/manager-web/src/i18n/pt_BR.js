@@ -1741,4 +1741,11 @@ export default {
   'modelConfig.testDialog.defaultTts': 'Hello, this is a TTS connectivity test.',
   'modelConfig.testDialog.defaultMemory': 'What food does the user like',
   'modelConfig.testDialog.defaultRag': 'What is the product warranty policy',
+  'modelConfig.pageTitle': 'Serviços de modelo',
+  'modelConfig.addModel': 'Adicionar modelo',
+  'modelConfig.selectedCount': '{count} selecionado(s)',
+  'modelConfig.clearSelection': 'Limpar seleção',
+  'modelConfig.defaultTag': 'Padrão',
+  'modelConfig.emptyText': 'Nenhum modelo ainda',
+  'modelConfig.enabled': 'Ativado',
 }
