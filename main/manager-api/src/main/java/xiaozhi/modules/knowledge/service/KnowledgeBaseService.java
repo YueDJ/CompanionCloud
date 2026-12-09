@@ -6,6 +6,7 @@ import java.util.Map;
 import xiaozhi.common.page.PageData;
 import xiaozhi.common.service.BaseService;
 import xiaozhi.modules.knowledge.dto.KnowledgeBaseDTO;
+import xiaozhi.modules.knowledge.dto.KnowledgeBaseSelectableDTO;
 import xiaozhi.modules.knowledge.entity.KnowledgeBaseEntity;
 import xiaozhi.modules.model.dto.ModelBasicInfoDTO;
 
@@ -23,6 +24,14 @@ public interface KnowledgeBaseService extends BaseService<KnowledgeBaseEntity> {
      * @return 分页数据
      */
     PageData<KnowledgeBaseDTO> getPageList(KnowledgeBaseDTO knowledgeBaseDTO, Integer page, Integer limit);
+
+    /**
+     * 查询当前空间可被选择挂载的知识库精简列表（包含启用/停用状态）。
+     * 供人格页"知识库"选择器使用，避免分页列表默认 10 条导致截断。
+     *
+     * @return 精简视图列表
+     */
+    List<KnowledgeBaseSelectableDTO> listSelectable();
 
     /**
      * 根据ID获取知识库详情

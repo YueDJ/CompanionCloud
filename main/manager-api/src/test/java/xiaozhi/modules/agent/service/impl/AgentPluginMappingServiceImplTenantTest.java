@@ -15,6 +15,7 @@ import xiaozhi.modules.agent.dao.AgentPluginMappingMapper;
 import xiaozhi.modules.agent.entity.AgentEntity;
 import xiaozhi.modules.agent.entity.AgentPluginMapping;
 import xiaozhi.modules.knowledge.entity.KnowledgeBaseEntity;
+import xiaozhi.modules.knowledge.rag.RagConfigResolver;
 import xiaozhi.modules.knowledge.service.KnowledgeBaseService;
 import xiaozhi.modules.model.service.ModelConfigService;
 
@@ -48,7 +49,7 @@ class AgentPluginMappingServiceImplTenantTest {
         when(knowledgeBaseService.selectById("kb-b")).thenReturn(foreign);
 
         AgentPluginMappingServiceImpl service = new AgentPluginMappingServiceImpl(
-                mapper, agentDao, knowledgeBaseService, modelConfigService);
+                mapper, agentDao, knowledgeBaseService, modelConfigService, mock(RagConfigResolver.class));
 
         List<AgentPluginMapping> result = TenantContext.callAsSystem(
                 () -> service.agentPluginParamsByAgentId("agent-a"));

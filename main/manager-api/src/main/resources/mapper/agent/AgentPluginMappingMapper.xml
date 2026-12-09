@@ -44,5 +44,26 @@
         WHERE m.agent_id = #{agentId}
     </select>
 
+    <!--
+        批量查询知识库类映射：知识库的 plugin_id 指向 ai_rag_dataset.id，且在 ai_model_provider 中
+        没有对应记录（即 provider_code 为空）。只取统计所需的最小列，供 agentCount 批量聚合。
+    -->
+    <select id="selectKnowledgeBaseMappingsByPluginIds" resultMap="BaseResultMap">
+        <!-- 列别名显式对齐 BaseResultMap 的 snake_case 列名，避免依赖隐式映射 -->
+        SELECT m.id        AS id,
+               m.agent_id  AS agent_id,
+               m.plugin_id AS plugin_id
+        FROM ai_agent_plugin_mapping m
+        WHERE m.plugin_id IN
+        <foreach collection="pluginIds" item="pluginId" open="(" separator="," close=")">
+            #{pluginId}
+        </foreach>
+          AND NOT EXISTS (
+            SELECT 1
+            FROM ai_model_provider p
+            WHERE p.id = m.plugin_id
+        )
+    </select>
+
 
 </mapper>

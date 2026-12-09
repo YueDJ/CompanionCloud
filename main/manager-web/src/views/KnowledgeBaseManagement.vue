@@ -9,6 +9,10 @@
             <div class="kb-section-header">
               <h2 class="page-title">{{ $t('knowledgeBaseManagement.title') }}</h2>
               <div class="right-operations">
+                <span v-if="isMemberOnly" class="readonly-hint">
+                  <i class="el-icon-lock"></i>
+                  空间成员仅可查看，管理操作已隐藏
+                </span>
                 <el-input
                   :placeholder="$t('knowledgeBaseManagement.searchPlaceholder')"
                   v-model="searchKbName"
@@ -20,7 +24,7 @@
                 <CustomButton icon="el-icon-search" @click="handleSearchKb">
                   {{ $t('knowledgeBaseManagement.search') }}
                 </CustomButton>
-                <CustomButton type="confirm" icon="el-icon-plus" @click="showAddDialog">
+                <CustomButton v-if="!isMemberOnly" type="confirm" icon="el-icon-plus" @click="showAddDialog">
                   {{ $t('knowledgeBaseManagement.addKnowledgeBase') }}
                 </CustomButton>
               </div>
@@ -37,7 +41,7 @@
                   :class="{ active: selectedKb && selectedKb.datasetId === kb.datasetId, error: !!kb.errorMessage }"
                   @click="selectKnowledgeBase(kb)"
                 >
-                  <div class="kb-card-actions-top">
+                  <div class="kb-card-actions-top" v-if="!isMemberOnly">
                     <button class="kb-action-icon" :title="$t('knowledgeBaseManagement.edit')" @click.stop="editKnowledgeBase(kb)">
                       <i class="el-icon-edit"></i>
                     </button>
@@ -58,6 +62,7 @@
                           <span>{{ formatDate(kb.createdAt) }}</span>
                           <el-divider direction="vertical" />
                           <el-switch
+                            v-if="!isMemberOnly"
                             v-model="kb.status"
                             :active-value="1"
                             :inactive-value="0"
@@ -66,6 +71,9 @@
                             @click.native.stop
                             @change="handleStatusChange(kb)"
                           ></el-switch>
+                          <span v-else class="kb-status-readonly">
+                            {{ kb.status === 1 ? $t('knowledgeBaseManagement.enabled') : $t('knowledgeBaseManagement.disabled') }}
+                          </span>
                           <el-tooltip v-if="kb.errorMessage" :content="kb.errorMessage" placement="top-end" effect="dark">
                             <i class="kb-card-warning el-icon-warning"></i>
                           </el-tooltip>
@@ -90,6 +98,7 @@
             ref="knowledgeBaseItem"
             v-if="selectedKb"
             :kb="selectedKb"
+            :readonly="isMemberOnly"
             @upload="showUploadDialog"
             @retrieval-test="showRetrievalTestDialog"
             @view-slices="handleViewSlices"
@@ -298,6 +307,48 @@ export default {
     filteredKnowledgeBases() {
       return this.knowledgeBases;
     },
+    currentTenantRole() {
+      // 优先使用持久化的空间作用域角色，其次会话内的 currentUserRole，最后用成员关系兜底
+      const scope = this.$store.state.tenantScope || {};
+      if (scope.role) {
+        return scope.role;
+      }
+      const tenant = this.$store.state.tenant || {};
+      if (tenant.currentUserRole) {
+        return tenant.currentUserRole;
+      }
+      const memberships = (this.$store.state.authContext || {}).memberships || [];
+      const matched = memberships.find(
+        (item) => item && (
+          String(item.tenantId) === String(scope.scopeId || '')
+          || String(item.tenantId) === String(scope.tenantId || '')
+        )
+      );
+      return matched ? matched.role : '';
+    },
+    isPlatformAdminUser() {
+      const userInfo = this.$store.state.userInfo || {};
+      const authContext = this.$store.state.authContext || {};
+      const scope = this.$store.state.tenantScope || {};
+      return Boolean(
+        userInfo.platformAdmin
+        || userInfo.superAdmin
+        || authContext.platformAdmin
+        || scope.scopeType === 'platform_scope'
+      );
+    },
+    // 空间成员（member）为只读：隐藏所有写操作与召回测试；
+    // 角色解析不到时保守按 member 只读处理，避免越权 UI（后端仍有 403 兜底）
+    isMemberOnly() {
+      if (this.isPlatformAdminUser) {
+        return false;
+      }
+      const role = this.currentTenantRole;
+      if (!role) {
+        return true;
+      }
+      return role === 'member';
+    },
   },
   created() {
     this.fetchKnowledgeBases();
@@ -349,6 +400,7 @@ export default {
     },
 
     showAddDialog() {
+      if (this.isMemberOnly) return;
       this.dialogTitle = this.$t('knowledgeBaseManagement.addKnowledgeBase');
       this.knowledgeBaseForm = {
         id: null,
@@ -361,6 +413,7 @@ export default {
     },
 
     editKnowledgeBase(kb) {
+      if (this.isMemberOnly) return;
       this.dialogTitle = this.$t('knowledgeBaseManagement.editKnowledgeBase');
       this.knowledgeBaseForm = {
         id: kb.id,
@@ -374,6 +427,7 @@ export default {
     },
 
     handleStatusChange(kb) {
+      if (this.isMemberOnly) return;
       const updateForm = {
         id: kb.id,
         datasetId: kb.datasetId,
@@ -398,6 +452,7 @@ export default {
     },
 
     deleteKnowledgeBase(kb) {
+      if (this.isMemberOnly) return;
       this.$confirm(
         this.$t("knowledgeBaseManagement.confirmBatchDelete", {count: 1}),
         this.$t('message.warning'),
@@ -424,10 +479,12 @@ export default {
     },
 
     showUploadDialog() {
+      if (this.isMemberOnly) return;
       this.uploadDialogVisible = true;
     },
 
     handleSubmit(form) {
+      if (this.isMemberOnly) return;
       if (form.id) {
         Api.knowledgeBase.updateKnowledgeBase(form.datasetId, form, (res) => {
           if (res.data && res.data.code === 0) {
@@ -496,6 +553,7 @@ export default {
     },
 
     handleBatchUploadSubmit() {
+      if (this.isMemberOnly) return;
       if (this.selectedFilesList.length === 0) {
         this.$message.error(this.$t('knowledgeFileUpload.fileRequired'));
         return;
@@ -556,12 +614,15 @@ export default {
     },
 
     showRetrievalTestDialog() {
+      // 召回测试为诊断工具，仅资源管理者可用（与后端 B1 收紧一致）
+      if (this.isMemberOnly) return;
       this.retrievalTestForm.question = '';
       this.retrievalTestResult = null;
       this.retrievalTestDialogVisible = true;
     },
 
     runRetrievalTest() {
+      if (this.isMemberOnly) return;
       if (this.retrievalTestLoading) return;
       if (!this.retrievalTestForm.question.trim()) {
         this.$message.error(this.$t('knowledgeFileUpload.testQuestionRequired'));
@@ -738,6 +799,27 @@ export default {
 .search-input {
   margin-right: 10px;
   width: 240px;
+}
+
+.readonly-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 12px;
+  padding: 0 10px;
+  height: 30px;
+  border-radius: 9px;
+  border: 1px solid #e2e7ef;
+  background: #f4f6fa;
+  color: #6b7789;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.kb-status-readonly {
+  margin-left: 4px;
+  color: #7888a8;
+  font-size: 12px;
 }
 
 .content-panel {

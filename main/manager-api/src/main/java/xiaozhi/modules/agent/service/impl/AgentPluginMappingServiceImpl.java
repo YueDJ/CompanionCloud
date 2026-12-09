@@ -20,6 +20,7 @@ import xiaozhi.modules.agent.entity.AgentEntity;
 import xiaozhi.modules.agent.entity.AgentPluginMapping;
 import xiaozhi.modules.agent.service.AgentPluginMappingService;
 import xiaozhi.modules.knowledge.entity.KnowledgeBaseEntity;
+import xiaozhi.modules.knowledge.rag.RagConfigResolver;
 import xiaozhi.modules.knowledge.service.KnowledgeBaseService;
 import xiaozhi.modules.model.entity.ModelConfigEntity;
 import xiaozhi.modules.model.service.ModelConfigService;
@@ -37,6 +38,7 @@ public class AgentPluginMappingServiceImpl extends CrudRepository<AgentPluginMap
     private final AgentDao agentDao;
     private final KnowledgeBaseService knowledgeBaseService;
     private final ModelConfigService modelConfigService;
+    private final RagConfigResolver ragConfigResolver;
 
     @Override
     public List<AgentPluginMapping> agentPluginParamsByAgentId(String agentId) {
@@ -87,8 +89,10 @@ public class AgentPluginMappingServiceImpl extends CrudRepository<AgentPluginMap
 
                 Map<String, Object> paramInfo = new HashMap<>(4);
                 ModelConfigEntity modelConfigEntity = modelConfigMap.get(pluginCode);
-                paramInfo.put("base_url", modelConfigEntity.getConfigJson().getStr("base_url"));
-                paramInfo.put("api_key", modelConfigEntity.getConfigJson().getStr("api_key"));
+                // [D1 预留缝] RAG 连接配置统一经 RagConfigResolver 解析（当前等价于全局模型配置）
+                Map<String, Object> ragConfig = ragConfigResolver.resolve(modelConfigEntity.getId());
+                paramInfo.put("base_url", asString(ragConfig.get("base_url")));
+                paramInfo.put("api_key", asString(ragConfig.get("api_key")));
                 paramInfo.put("dataset_ids",
                         knowledgeBaseList.stream().map(KnowledgeBaseEntity::getDatasetId).toList());
 
@@ -116,6 +120,13 @@ public class AgentPluginMappingServiceImpl extends CrudRepository<AgentPluginMap
         UpdateWrapper<AgentPluginMapping> updateWrapper = new UpdateWrapper<>();
         updateWrapper.eq("plugin_id", pluginId);
         agentPluginMappingMapper.delete(updateWrapper);
+    }
+
+    /**
+     * 与历史 config_json.getStr(key) 语义保持一致：null 保持 null，其余转字符串。
+     */
+    private String asString(Object value) {
+        return value == null ? null : String.valueOf(value);
     }
 
 }

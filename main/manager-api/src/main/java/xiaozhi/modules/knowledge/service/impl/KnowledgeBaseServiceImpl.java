@@ -8,7 +8,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.beans.BeanUtils;
 import xiaozhi.common.constant.Constant;
 import xiaozhi.common.exception.ErrorCode;
 import xiaozhi.common.exception.RenException;
@@ -18,26 +17,31 @@ import xiaozhi.common.redis.RedisUtils;
 import xiaozhi.common.service.impl.BaseServiceImpl;
 import xiaozhi.common.utils.ConvertUtils;
 import xiaozhi.common.utils.JsonUtils;
+import xiaozhi.modules.agent.dao.AgentPluginMappingMapper;
+import xiaozhi.modules.agent.entity.AgentPluginMapping;
 import xiaozhi.modules.knowledge.dao.KnowledgeBaseDao;
 import xiaozhi.modules.knowledge.dao.DocumentDao;
 import xiaozhi.modules.knowledge.entity.DocumentEntity;
 import xiaozhi.modules.knowledge.dto.KnowledgeBaseDTO;
+import xiaozhi.modules.knowledge.dto.KnowledgeBaseSelectableDTO;
 import xiaozhi.modules.knowledge.dto.dataset.DatasetDTO;
 import xiaozhi.modules.knowledge.entity.KnowledgeBaseEntity;
 import xiaozhi.modules.knowledge.rag.KnowledgeBaseAdapter;
 import xiaozhi.modules.knowledge.rag.KnowledgeBaseAdapterFactory;
+import xiaozhi.modules.knowledge.rag.RagConfigResolver;
 import xiaozhi.modules.knowledge.service.KnowledgeBaseService;
 import xiaozhi.modules.model.dao.ModelConfigDao;
 import xiaozhi.modules.model.dto.ModelBasicInfoDTO;
 import xiaozhi.modules.model.entity.ModelConfigEntity;
-import xiaozhi.modules.model.service.ModelConfigService;
 import xiaozhi.modules.security.user.SecurityUser;
 import xiaozhi.modules.tenant.service.TenantAccessGuard;
 
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 知识库服务实现类 (Refactored)
@@ -51,10 +55,11 @@ public class KnowledgeBaseServiceImpl extends BaseServiceImpl<KnowledgeBaseDao, 
 
     private final KnowledgeBaseDao knowledgeBaseDao;
     private final DocumentDao documentDao;
-    private final ModelConfigService modelConfigService;
+    private final RagConfigResolver ragConfigResolver;
     private final ModelConfigDao modelConfigDao;
     private final RedisUtils redisUtils;
     private final TenantAccessGuard tenantAccessGuard;
+    private final AgentPluginMappingMapper agentPluginMappingMapper;
 
     @Override
     public PageData<KnowledgeBaseDTO> getPageList(KnowledgeBaseDTO knowledgeBaseDTO, Integer page, Integer limit) {
@@ -80,8 +85,108 @@ public class KnowledgeBaseServiceImpl extends BaseServiceImpl<KnowledgeBaseDao, 
                 // 此时 datasetId 被置空作为标记，需要在列表中移除该条目
                 return dto.getDatasetId() == null;
             });
+            // 填充"已挂载人格数"（批量查询，避免 N+1）
+            fillAgentCount(pageData.getList());
         }
         return pageData;
+    }
+
+    @Override
+    public List<KnowledgeBaseSelectableDTO> listSelectable() {
+        tenantAccessGuard.requireMember();
+        // 不过滤 status：禁用库也可能已被挂载，选择器需展示其状态（与原分页列表口径一致），
+        // 否则已挂载但被禁用的知识库会"消失"而无法在只读视图中展示。
+        List<KnowledgeBaseEntity> entities = knowledgeBaseDao.selectList(new QueryWrapper<KnowledgeBaseEntity>()
+                .orderByDesc("status")
+                .orderByDesc("created_at"));
+        if (entities == null || entities.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        // 批量统计挂载人格数（plugin_id 存的是知识库本地 id）
+        List<String> pluginIds = entities.stream()
+                .flatMap(item -> java.util.stream.Stream.of(item.getId(), item.getDatasetId()))
+                .filter(StringUtils::isNotBlank)
+                .distinct()
+                .toList();
+        Map<String, Set<String>> agentIdsByPlugin = collectAgentIdsByPlugin(pluginIds);
+
+        // RAG 模型名映射（一次查询，避免逐条查缓存/DB）
+        Map<String, String> ragModelNames = new HashMap<>();
+        for (ModelBasicInfoDTO model : getRAGModels()) {
+            if (StringUtils.isNotBlank(model.getId())) {
+                ragModelNames.putIfAbsent(model.getId(), model.getModelName());
+            }
+        }
+
+        return entities.stream().map(entity -> {
+            KnowledgeBaseSelectableDTO dto = new KnowledgeBaseSelectableDTO();
+            dto.setId(StringUtils.defaultIfBlank(entity.getId(), entity.getDatasetId()));
+            dto.setName(entity.getName());
+            dto.setStatus(entity.getStatus());
+            dto.setDocumentCount(entity.getDocumentCount() == null ? 0 : entity.getDocumentCount().intValue());
+            dto.setAgentCount(resolveAgentCount(agentIdsByPlugin, entity.getId(), entity.getDatasetId()));
+            dto.setRagModelName(ragModelNames.get(entity.getRagModelId()));
+            return dto;
+        }).toList();
+    }
+
+    /**
+     * 为列表填充 agentCount：统计 ai_agent_plugin_mapping 中挂载该知识库的不同人格数量。
+     * plugin_id 存的是知识库本地 id（历史数据可能存 dataset_id），两种键都兼容。
+     */
+    private void fillAgentCount(List<KnowledgeBaseDTO> list) {
+        if (list == null || list.isEmpty()) {
+            return;
+        }
+        List<String> pluginIds = list.stream()
+                .flatMap(dto -> java.util.stream.Stream.of(dto.getId(), dto.getDatasetId()))
+                .filter(StringUtils::isNotBlank)
+                .distinct()
+                .toList();
+        if (pluginIds.isEmpty()) {
+            return;
+        }
+        Map<String, Set<String>> agentIdsByPlugin = collectAgentIdsByPlugin(pluginIds);
+        list.forEach(dto -> dto.setAgentCount(resolveAgentCount(agentIdsByPlugin, dto.getId(), dto.getDatasetId())));
+    }
+
+    /**
+     * 计算某知识库挂载的人格数：把本地 id 与 dataset_id 两个键命中的 agent_id 集合取并集再计数，
+     * 避免历史数据"部分按 id、部分按 dataset_id"存储时因各自计数取 max 而少计。
+     */
+    private Long resolveAgentCount(Map<String, Set<String>> agentIdsByPlugin, String localId, String datasetId) {
+        Set<String> union = new HashSet<>();
+        if (localId != null) {
+            union.addAll(agentIdsByPlugin.getOrDefault(localId, Collections.emptySet()));
+        }
+        if (datasetId != null) {
+            union.addAll(agentIdsByPlugin.getOrDefault(datasetId, Collections.emptySet()));
+        }
+        return (long) union.size();
+    }
+
+    /**
+     * 一次查询取出知识库类映射（provider_code 为空），按 plugin_id 聚合 agent_id 集合。
+     */
+    private Map<String, Set<String>> collectAgentIdsByPlugin(List<String> pluginIds) {
+        if (pluginIds == null || pluginIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        List<AgentPluginMapping> mappings = agentPluginMappingMapper
+                .selectKnowledgeBaseMappingsByPluginIds(pluginIds);
+        if (mappings == null || mappings.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<String, Set<String>> agentIdsByPlugin = new HashMap<>();
+        for (AgentPluginMapping mapping : mappings) {
+            if (StringUtils.isBlank(mapping.getPluginId()) || StringUtils.isBlank(mapping.getAgentId())) {
+                continue;
+            }
+            agentIdsByPlugin.computeIfAbsent(mapping.getPluginId(), key -> new HashSet<>())
+                    .add(mapping.getAgentId());
+        }
+        return agentIdsByPlugin;
     }
 
     private void enrichDocumentCount(KnowledgeBaseDTO dto) {
@@ -182,7 +287,10 @@ public class KnowledgeBaseServiceImpl extends BaseServiceImpl<KnowledgeBaseDao, 
         if (entity == null) {
             throw new RenException(ErrorCode.Knowledge_Base_RECORD_NOT_EXISTS);
         }
-        return ConvertUtils.sourceToTarget(entity, KnowledgeBaseDTO.class);
+        KnowledgeBaseDTO dto = ConvertUtils.sourceToTarget(entity, KnowledgeBaseDTO.class);
+        // 详情接口同样返回"已挂载人格数"，与列表保持一致（单条查询，开销可控）
+        fillAgentCount(Collections.singletonList(dto));
+        return dto;
     }
 
     @Override
@@ -307,6 +415,11 @@ public class KnowledgeBaseServiceImpl extends BaseServiceImpl<KnowledgeBaseDao, 
 
         checkDuplicateName(dto.getName(), dto.getId());
 
+        // status 取值校验：仅允许 0(停用)/1(启用)，非法值直接拒绝，避免脏数据写入
+        if (dto.getStatus() != null && dto.getStatus() != 0 && dto.getStatus() != 1) {
+            throw new RenException(ErrorCode.PARAMS_GET_ERROR, "status 仅支持 0 或 1");
+        }
+
         // 验证数据集ID是否与其他记录冲突
         if (StringUtils.isNotBlank(dto.getDatasetId())) {
             KnowledgeBaseEntity conflictEntity = knowledgeBaseDao.selectOne(
@@ -319,11 +432,15 @@ public class KnowledgeBaseServiceImpl extends BaseServiceImpl<KnowledgeBaseDao, 
         }
 
         // RAG Update if needed
-        if (StringUtils.isNotBlank(entity.getDatasetId()) && StringUtils.isNotBlank(dto.getRagModelId())) {
+        // [FIX] dto.ragModelId 缺省时（例如只改名/只改简介）用实体已有值回填，
+        // 保证同步逻辑可达，避免本地改名后又被列表同步回写覆盖。
+        String effectiveRagModelId = StringUtils.isNotBlank(dto.getRagModelId())
+                ? dto.getRagModelId()
+                : entity.getRagModelId();
+        if (StringUtils.isNotBlank(entity.getDatasetId()) && StringUtils.isNotBlank(effectiveRagModelId)) {
             try {
-                // 🤖 AUTO-FILL: 若 DTO 未传 ragModelId (极少情况)，尝试复用 Entity 中的
                 if (StringUtils.isBlank(dto.getRagModelId())) {
-                    dto.setRagModelId(entity.getRagModelId());
+                    dto.setRagModelId(effectiveRagModelId);
                 }
 
                 // [FIX] 智能补全：如果 DTO 里的关键字段为空，则使用 Entity 里的旧值
@@ -368,7 +485,35 @@ public class KnowledgeBaseServiceImpl extends BaseServiceImpl<KnowledgeBaseDao, 
             }
         }
 
-        BeanUtils.copyProperties(dto, entity);
+        // [Partial Update] 仅覆盖请求中显式给出的字段，避免未传字段（status/description 等）被置空；
+        // id/datasetId/tenantId/creator/createDate 等归属与创建信息永不由更新接口改写。
+        if (dto.getName() != null) {
+            entity.setName(dto.getName());
+        }
+        if (dto.getDescription() != null) {
+            entity.setDescription(dto.getDescription());
+        }
+        if (dto.getAvatar() != null) {
+            entity.setAvatar(dto.getAvatar());
+        }
+        if (dto.getStatus() != null) {
+            entity.setStatus(dto.getStatus());
+        }
+        if (dto.getChunkMethod() != null) {
+            entity.setChunkMethod(dto.getChunkMethod());
+        }
+        if (dto.getEmbeddingModel() != null) {
+            entity.setEmbeddingModel(dto.getEmbeddingModel());
+        }
+        if (dto.getParserConfig() != null) {
+            entity.setParserConfig(dto.getParserConfig());
+        }
+        if (dto.getPermission() != null) {
+            entity.setPermission(dto.getPermission());
+        }
+        if (StringUtils.isNotBlank(dto.getRagModelId())) {
+            entity.setRagModelId(dto.getRagModelId());
+        }
         knowledgeBaseDao.updateById(entity);
 
         // Clean cache
@@ -521,14 +666,8 @@ public class KnowledgeBaseServiceImpl extends BaseServiceImpl<KnowledgeBaseDao, 
     }
 
     private Map<String, Object> getValidatedRAGConfig(String modelId) {
-        ModelConfigEntity configEntity = modelConfigService.getModelByIdFromCache(modelId);
-        if (configEntity == null || configEntity.getConfigJson() == null) {
-            throw new RenException(ErrorCode.RAG_CONFIG_NOT_FOUND);
-        }
-        Map<String, Object> config = new HashMap<>(configEntity.getConfigJson());
-        if (!config.containsKey("type")) {
-            config.put("type", "ragflow");
-        }
-        return config;
+        // [D1 预留缝] 统一经 RagConfigResolver 解析：当前返回全局模型配置，
+        // 将来支持"空间独立 RAG"只需替换 resolver 实现，此处无需改动。
+        return ragConfigResolver.resolve(modelId);
     }
 }

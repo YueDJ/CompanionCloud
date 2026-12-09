@@ -189,6 +189,7 @@
                     </el-form-item>
                   </div>
                   <div class="form-column model-capability-column">
+                    <div class="capability-panel-row">
                     <section class="capability-panel" v-loading="spaceCapabilityLoading">
                       <div class="capability-panel-head">
                         <div>
@@ -199,7 +200,7 @@
                         <button type="button" class="tools-button" @click="openFunctionDialog">
                           <i class="el-icon-connection"></i>
                           {{ $t("roleConfig.editFunctions") }}
-                          <span>{{ currentFunctions.length }}</span>
+                          <span>{{ capabilityFunctionCount }}</span>
                         </button>
                       </div>
 
@@ -275,6 +276,94 @@
                         <span>{{ $t("roleConfig.capabilityEmpty") }}</span>
                       </div>
                     </section>
+
+                    <section class="capability-panel kb-panel">
+                      <div class="capability-panel-head">
+                        <div>
+                          <span class="capability-eyebrow">检索增强 · RAG</span>
+                          <h3>知识库</h3>
+                          <p>为该人格配置知识库，对话时优先从知识库检索内容。</p>
+                        </div>
+                        <span v-if="knowledgeBaseReadonly" class="kb-readonly-tag">
+                          <i class="el-icon-lock"></i> 只读
+                        </span>
+                      </div>
+
+                      <!-- 成员只读：仅展示已挂载的知识库 -->
+                      <div v-if="knowledgeBaseReadonly" class="kb-readonly-view">
+                        <div class="kb-readonly-label">已挂载 {{ mountedKnowledgeBases.length }} 个知识库</div>
+                        <div class="kb-chip-list">
+                          <span v-for="kb in mountedKnowledgeBases" :key="kb.id" class="kb-chip">
+                            <i class="el-icon-folder-opened"></i>
+                            {{ kb.name }}
+                            <small v-if="kb.documentCount !== null">{{ kb.documentCount }} 篇</small>
+                          </span>
+                          <span v-if="!mountedKnowledgeBases.length" class="kb-empty-text">该人格暂未挂载知识库</span>
+                        </div>
+                        <div class="kb-note">
+                          <i class="el-icon-lock"></i>
+                          <span>知识库由空间管理员维护，成员仅可查看与在对话中使用。</span>
+                        </div>
+                      </div>
+
+                      <!-- 资源管理者：可多选挂载 -->
+                      <div v-else class="kb-editor">
+                        <div class="kb-list-head">
+                          <span>空间内知识库 · {{ knowledgeBaseOptions.length }} 个</span>
+                          <span class="kb-selected-count">已挂载 {{ mountedKnowledgeBases.length }} 个</span>
+                        </div>
+                        <div class="kb-option-list" v-loading="knowledgeBaseLoading">
+                          <label
+                            v-for="kb in knowledgeBaseOptions"
+                            :key="kb.id"
+                            class="kb-option"
+                            :class="{ checked: isKnowledgeBaseSelected(kb.id) }"
+                          >
+                            <input
+                              type="checkbox"
+                              class="kb-option-input"
+                              :checked="isKnowledgeBaseSelected(kb.id)"
+                              @change="toggleKnowledgeBase(kb)"
+                            />
+                            <span class="kb-checkbox">
+                              <i v-if="isKnowledgeBaseSelected(kb.id)" class="el-icon-check"></i>
+                            </span>
+                            <div class="kb-option-main">
+                              <div class="kb-name" :title="kb.name">{{ kb.name }}</div>
+                              <div class="kb-meta">
+                                <span>{{ kb.documentCount || 0 }} 篇文档</span>
+                                <span class="kb-dot-sep"></span>
+                                <span :class="kb.status === 1 ? 'kb-on' : 'kb-off'">
+                                  {{ kb.status === 1 ? '已启用' : '已停用' }}
+                                </span>
+                              </div>
+                            </div>
+                          </label>
+                          <div
+                            v-if="!knowledgeBaseLoading && !knowledgeBaseOptions.length"
+                            class="kb-empty-text"
+                          >
+                            暂无可用知识库，请先新建。
+                          </div>
+                        </div>
+                        <a class="kb-new-link" @click="goToKnowledgeBaseManagement">
+                          <i class="el-icon-plus"></i>
+                          新建知识库
+                        </a>
+                        <div class="kb-note" :class="{ warn: intentIsNoIntent }">
+                          <i class="el-icon-warning-outline"></i>
+                          <span>
+                            <template v-if="intentIsNoIntent">
+                              当前意图识别为「无意图」，知识库不会生效；请先开启意图识别（如「大模型自主函数调用」）。
+                            </template>
+                            <template v-else>
+                              知识库需意图识别非「无意图」才会生效；保存后随对话自动检索。
+                            </template>
+                          </span>
+                        </div>
+                      </div>
+                    </section>
+                    </div>
                     <div class="model-row">
                       <!-- 语言筛选器 -->
                       <el-form-item class="model-item language-select-item">
@@ -494,7 +583,10 @@ export default {
       originalTagNames: [],
       inputVisible: false,
       inputValue: '',
-      checkedReplacementWordIds: []
+      checkedReplacementWordIds: [],
+      // 知识库卡片
+      knowledgeBaseOptions: [],
+      knowledgeBaseLoading: false
     };
   },
   computed: {
@@ -504,6 +596,90 @@ export default {
         || !this.agentConfigLoaded
         || !this.agentFunctionsLoaded
         || !this.agentTagsLoaded;
+    },
+    currentTenantRole() {
+      // 优先使用持久化的空间作用域角色，其次会话内的 currentUserRole，最后用成员关系兜底
+      const scope = this.$store.state.tenantScope || {};
+      if (scope.role) {
+        return scope.role;
+      }
+      const tenant = this.$store.state.tenant || {};
+      if (tenant.currentUserRole) {
+        return tenant.currentUserRole;
+      }
+      const memberships = (this.$store.state.authContext || {}).memberships || [];
+      const matched = memberships.find(
+        (item) => item && (
+          String(item.tenantId) === String(scope.scopeId || '')
+          || String(item.tenantId) === String(scope.tenantId || '')
+        )
+      );
+      return matched ? matched.role : '';
+    },
+    isPlatformAdminUser() {
+      const userInfo = this.$store.state.userInfo || {};
+      const authContext = this.$store.state.authContext || {};
+      const scope = this.$store.state.tenantScope || {};
+      return Boolean(
+        userInfo.platformAdmin
+        || userInfo.superAdmin
+        || authContext.platformAdmin
+        || scope.scopeType === 'platform_scope'
+      );
+    },
+    knowledgeBaseReadonly() {
+      // 平台管理员在任意空间等同资源管理者
+      if (this.isPlatformAdminUser) {
+        return false;
+      }
+      const role = this.currentTenantRole;
+      // 角色解析不到时保守按 member 只读处理，避免越权 UI（后端仍有 403 兜底）
+      if (!role) {
+        return true;
+      }
+      return role === 'member';
+    },
+    knowledgeBaseIdSet() {
+      return new Set(this.knowledgeBaseOptions.map((kb) => String(kb.id)));
+    },
+    knowledgeBaseSelectedIdSet() {
+      return new Set(
+        this.currentFunctions
+          .filter((item) => this.isKnowledgeBaseFunction(item))
+          .map((item) => String(item.id))
+      );
+    },
+    knowledgeBaseMap() {
+      return this.knowledgeBaseOptions.reduce((result, kb) => {
+        result[String(kb.id)] = kb;
+        return result;
+      }, {});
+    },
+    mountedKnowledgeBases() {
+      return this.currentFunctions
+        .filter((item) => this.isKnowledgeBaseFunction(item))
+        .map((item) => {
+          const kb = this.knowledgeBaseMap[String(item.id)];
+          if (kb) {
+            return {
+              id: item.id,
+              name: kb.name,
+              documentCount: kb.documentCount || 0
+            };
+          }
+          return {
+            id: item.id,
+            name: String(item.name || item.id).replace(/^知识库[·\s]*/, '') || String(item.id),
+            documentCount: null
+          };
+        });
+    },
+    capabilityFunctionCount() {
+      return this.currentFunctions.filter((item) => !this.isKnowledgeBaseFunction(item)).length;
+    },
+    intentIsNoIntent() {
+      const intentModelId = (this.form.model && this.form.model.intentModelId) || '';
+      return /nointent/i.test(intentModelId);
     }
   },
   methods: {
@@ -526,6 +702,97 @@ export default {
     capabilityDisabled(capability) {
       if (!capability.models.length) return true;
       return capability.capability === "voice" && this.voiceOptionsLoading;
+    },
+    isKnowledgeBaseFunction(item) {
+      if (!item || item.id === undefined || item.id === null) {
+        return false;
+      }
+      if (item.isKnowledgeBase) {
+        return true;
+      }
+      return this.knowledgeBaseIdSet.has(String(item.id));
+    },
+    isKnowledgeBaseSelected(knowledgeBaseId) {
+      return this.knowledgeBaseSelectedIdSet.has(String(knowledgeBaseId));
+    },
+    normalizeKnowledgeBaseOption(kb) {
+      return {
+        id: kb.id || kb.datasetId,
+        name: kb.name,
+        status: kb.status,
+        documentCount: kb.documentCount || 0,
+        agentCount: kb.agentCount || 0,
+        ragModelName: kb.ragModelName || ''
+      };
+    },
+    fetchKnowledgeBaseOptions() {
+      this.knowledgeBaseLoading = true;
+      // 优先走精简选择器接口：无分页、单次查询，不会对每行串行调用 RAGFlow
+      Api.knowledgeBase.getSelectableKnowledgeBases(
+        ({ data }) => {
+          if (data && data.code === 0 && Array.isArray(data.data)) {
+            this.knowledgeBaseLoading = false;
+            this.knowledgeBaseOptions = data.data.map((kb) => this.normalizeKnowledgeBaseOption(kb));
+          } else {
+            console.warn('获取可挂载知识库列表失败，回退到分页列表:', data && data.msg);
+            this.fetchKnowledgeBaseOptionsFallback();
+          }
+        },
+        (error) => {
+          console.warn('获取可挂载知识库列表失败，回退到分页列表:', error);
+          this.fetchKnowledgeBaseOptionsFallback();
+        }
+      );
+    },
+    fetchKnowledgeBaseOptionsFallback() {
+      // 回退方案：仅用于 selectable 接口不可用时，保留旧行为且不打断页面
+      this.knowledgeBaseLoading = true;
+      Api.knowledgeBase.getKnowledgeBaseList(
+        { page: 1, page_size: 200, name: '' },
+        ({ data }) => {
+          this.knowledgeBaseLoading = false;
+          if (data && data.code === 0) {
+            const list = (data.data && data.data.list) || [];
+            this.knowledgeBaseOptions = list.map((kb) => this.normalizeKnowledgeBaseOption(kb));
+          } else {
+            this.knowledgeBaseOptions = [];
+            console.error("获取知识库列表失败:", data && data.msg);
+          }
+        },
+        (error) => {
+          this.knowledgeBaseLoading = false;
+          this.knowledgeBaseOptions = [];
+          console.error("获取知识库列表失败:", error);
+        }
+      );
+    },
+    toggleKnowledgeBase(kb) {
+      if (!kb || this.knowledgeBaseReadonly) {
+        return;
+      }
+      const targetId = String(kb.id);
+      const exists = this.currentFunctions.some((item) => String(item.id) === targetId);
+      if (exists) {
+        // 仅移除该知识库项，能力面板中的其它 functions 保持不动
+        this.currentFunctions = this.currentFunctions.filter(
+          (item) => String(item.id) !== targetId
+        );
+        return;
+      }
+      // 仅追加知识库项，保存时与能力项一起整体提交
+      this.currentFunctions = [
+        ...this.currentFunctions,
+        {
+          id: kb.id,
+          name: `知识库·${kb.name}`,
+          fieldsMeta: [],
+          params: {},
+          isKnowledgeBase: true
+        }
+      ];
+    },
+    goToKnowledgeBaseManagement() {
+      this.$router.push('/knowledge-base-management');
     },
     handleCapabilityChange(capability, value) {
       this.handleModelChange(capability.modelType, value);
@@ -843,6 +1110,14 @@ export default {
         return;
       }
       this.currentFunctions = this.currentFunctions.map((item) => {
+        if (this.isKnowledgeBaseFunction(item)) {
+          // 知识库项不在插件目录中，保持原样（不用插件元数据覆盖名称）
+          return {
+            ...item,
+            fieldsMeta: item.fieldsMeta || [],
+            params: this.normalizeFunctionParams(item.params)
+          };
+        }
         const meta = this.allFunctions.find((candidate) => candidate.id === item.id);
         if (!meta) {
           return {
@@ -1374,7 +1649,15 @@ export default {
       this.currentContextProviders = providers;
     },
     handleUpdateFunctions(selected) {
-      this.currentFunctions = selected;
+      // 功能弹框只会回传能力插件目录（allFunctions）内的条目。
+      // 稳健策略：只删除"属于能力目录且本次未选中"的项；
+      // 不在能力目录中的项（知识库等）一律保留，避免选择器数据未加载成功时静默解绑知识库。
+      const selectedIds = new Set((selected || []).map((item) => String(item.id)));
+      const catalogIds = new Set((this.allFunctions || []).map((item) => String(item.id)));
+      const preservedNonCatalog = this.currentFunctions.filter(
+        (item) => item && !catalogIds.has(String(item.id)) && !selectedIds.has(String(item.id))
+      );
+      this.currentFunctions = [...(selected || []), ...preservedNonCatalog];
     },
     handleDialogClosed(saved) {
       if (!saved) {
@@ -1750,6 +2033,7 @@ export default {
     }
     this.fetchModelOptions();
     this.fetchTemplates();
+    this.fetchKnowledgeBaseOptions();
     // 加载功能状态，确保featureManager已初始化
     await this.loadFeatureStatus();
   },
@@ -2002,6 +2286,231 @@ export default {
   background:
     radial-gradient(circle at 98% 0%, rgba(80, 203, 172, .13), transparent 30%),
     linear-gradient(145deg, #fbfdff, #f7f9fd);
+}
+
+.capability-panel-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+.capability-panel.kb-panel {
+  border-color: #dfe8f8;
+  background:
+    radial-gradient(circle at 98% 0%, rgba(47, 107, 255, .1), transparent 32%),
+    linear-gradient(145deg, #fbfdff, #f6f9ff);
+}
+
+.kb-readonly-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 9px;
+  border: 1px solid #e2e7ef;
+  background: #f4f6fa;
+  color: #4c5670;
+  font-size: 11px;
+}
+
+.kb-list-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  color: #8b96a8;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.kb-selected-count {
+  margin-left: auto;
+  color: #2f5cc0;
+}
+
+.kb-option-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  max-height: 236px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.kb-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  margin: 0;
+  border: 1px solid #e8edf4;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, .94);
+  cursor: pointer;
+  transition: border-color .18s, box-shadow .18s, background-color .18s;
+}
+
+.kb-option:hover {
+  border-color: #c9d9f2;
+  box-shadow: 0 8px 20px rgba(24, 48, 88, .05);
+}
+
+.kb-option.checked {
+  border-color: rgba(47, 107, 255, .4);
+  background: #f7faff;
+}
+
+.kb-option-input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  margin: 0;
+}
+
+.kb-checkbox {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid #cfd8e5;
+  border-radius: 6px;
+  background: #fff;
+  color: #fff;
+  font-size: 11px;
+  line-height: 1;
+  transition: background-color .16s, border-color .16s;
+}
+
+.kb-option.checked .kb-checkbox {
+  background: #2f6bff;
+  border-color: #2f6bff;
+}
+
+.kb-option-main {
+  min-width: 0;
+}
+
+.kb-name {
+  color: #283a58;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kb-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  color: #8b96a8;
+  font-size: 10.5px;
+}
+
+.kb-dot-sep {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #c4cbd6;
+}
+
+.kb-on {
+  color: #1f9b7c;
+}
+
+.kb-off {
+  color: #a3adbc;
+}
+
+.kb-empty-text {
+  padding: 6px 0;
+  color: #a3adbc;
+  font-size: 11px;
+}
+
+.kb-new-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  margin-top: 10px;
+  border: 1px dashed #c7d5ea;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .6);
+  color: #4d6da8;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: border-color .18s, background-color .18s, color .18s;
+}
+
+.kb-new-link:hover {
+  border-color: #9db8e2;
+  background: #fff;
+  color: #2f5cc0;
+}
+
+.kb-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid #e9eef6;
+  border-radius: 11px;
+  background: #f8fafd;
+  color: #8b96a8;
+  font-size: 10.5px;
+  line-height: 1.6;
+}
+
+.kb-note.warn {
+  border-color: #ffe3d4;
+  background: #fff8f2;
+  color: #b8602f;
+}
+
+.kb-readonly-label {
+  margin-top: 14px;
+  color: #8b96a8;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.kb-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 8px;
+}
+
+.kb-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid #dbe7ff;
+  background: #eef4ff;
+  color: #2b4b8f;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.kb-chip small {
+  color: #7f8ba0;
+  font-size: 10px;
+  font-weight: 600;
 }
 
 .capability-panel-head {
@@ -2442,6 +2951,12 @@ export default {
   width: 90px;
   &::v-deep(.el-input__inner) {
     width: 90px !important;
+  }
+}
+
+@media (max-width: 1600px) {
+  .capability-panel-row {
+    grid-template-columns: 1fr;
   }
 }
 

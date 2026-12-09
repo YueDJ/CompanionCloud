@@ -25,6 +25,7 @@ import xiaozhi.common.exception.RenException;
 import xiaozhi.common.page.PageData;
 import xiaozhi.common.utils.Result;
 import xiaozhi.modules.knowledge.dto.KnowledgeBaseDTO;
+import xiaozhi.modules.knowledge.dto.KnowledgeBaseSelectableDTO;
 import xiaozhi.modules.knowledge.service.KnowledgeBaseService;
 import xiaozhi.modules.knowledge.service.KnowledgeManagerService;
 import xiaozhi.modules.model.dto.ModelBasicInfoDTO;
@@ -127,6 +128,14 @@ public class KnowledgeBaseController {
             });
         }
         return new Result<>();
+    }
+
+    @GetMapping("/selectable")
+    @Operation(summary = "获取可挂载的知识库精简列表（供人格选择器使用）")
+    @RequiresPermissions("sys:role:normal")
+    public Result<List<KnowledgeBaseSelectableDTO>> listSelectable() {
+        tenantAccessGuard.requireMember();
+        return new Result<List<KnowledgeBaseSelectableDTO>>().ok(knowledgeBaseService.listSelectable());
     }
 
     @GetMapping("/rag-models")

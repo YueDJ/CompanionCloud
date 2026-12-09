@@ -68,6 +68,9 @@ public class KnowledgeBaseDTO implements Serializable {
     @Schema(description = "文档数量")
     private Integer documentCount;
 
+    @Schema(description = "已挂载该知识库的人格数量")
+    private Long agentCount;
+
     @Schema(description = "异常提示")
     private String errorMessage;
 }

@@ -28,7 +28,7 @@ class KnowledgeBaseControllerTest {
 
         ModelConfigDao modelDao = mock(ModelConfigDao.class);
         when(modelDao.selectList(any())).thenReturn(List.of(model));
-        KnowledgeBaseServiceImpl service = new KnowledgeBaseServiceImpl(null, null, null, modelDao, null, null);
+        KnowledgeBaseServiceImpl service = new KnowledgeBaseServiceImpl(null, null, null, modelDao, null, null, null);
         KnowledgeBaseController controller = new KnowledgeBaseController(service, null, null);
 
         ObjectMapper mapper = new ObjectMapper();

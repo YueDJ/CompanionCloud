@@ -84,6 +84,23 @@ export default {
   },
 
   /**
+   * 获取可挂载知识库精简列表（供人格页知识库选择器使用，无分页、不触发 RAGFlow 逐行同步）
+   * 返回 [{ id, name, status, documentCount, agentCount, ragModelName }]
+   * @param {Function} callback - 回调函数
+   * @param {Function} errorCallback - 错误回调
+   */
+  getSelectableKnowledgeBases(callback, errorCallback) {
+    makeApiRequest({
+      url: `${getServiceUrl()}/datasets/selectable`,
+      method: 'GET',
+      callback: callback,
+      errorCallback: errorCallback,
+      errorMessage: '获取可挂载知识库列表失败',
+      retryFunction: () => this.getSelectableKnowledgeBases(callback, errorCallback)
+    });
+  },
+
+  /**
    * 创建知识库
    * @param {Object} data - 知识库数据
    * @param {Function} callback - 回调函数

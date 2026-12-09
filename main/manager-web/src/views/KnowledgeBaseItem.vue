@@ -15,8 +15,12 @@
           clearable
         />
         <CustomButton size="small" @click="handleSearch">{{ $t('knowledgeBaseManagement.search') }}</CustomButton>
-        <CustomButton type="add" size="small" @click="handleUpload">{{ $t('knowledgeBaseManagement.add') }}</CustomButton>
-        <CustomButton type="confirm" size="small" @click="handleRetrievalTest">{{ $t('knowledgeFileUpload.retrievalTest') }}</CustomButton>
+        <CustomButton v-if="!readonly" type="add" size="small" @click="handleUpload">{{ $t('knowledgeBaseManagement.add') }}</CustomButton>
+        <CustomButton v-if="!readonly" type="confirm" size="small" @click="handleRetrievalTest">{{ $t('knowledgeFileUpload.retrievalTest') }}</CustomButton>
+        <span v-if="readonly" class="doc-readonly-hint">
+          <i class="el-icon-lock"></i>
+          仅可查看，上传 / 解析 / 召回测试已隐藏
+        </span>
       </div>
     </div>
     <div class="doc-grid" v-loading="docLoading" :element-loading-text="$t('knowledgeBaseManagement.loading')">
@@ -53,7 +57,7 @@
               {{ $t('knowledgeFileUpload.viewSlices') }}
             </el-button>
             <el-button
-              v-else
+              v-else-if="!readonly"
               type="text"
               :disabled="doc.parseStatusCode === 1"
               :loading="doc.parsing"
@@ -61,7 +65,7 @@
             >
               {{ $t('knowledgeFileUpload.parse') }}
             </el-button>
-            <el-button type="text" class="delete-btn" :loading="deleteLoadingMap[doc.id]" @click.stop="handleDelete(doc)">
+            <el-button v-if="!readonly" type="text" class="delete-btn" :loading="deleteLoadingMap[doc.id]" @click.stop="handleDelete(doc)">
               {{ $t('knowledgeBaseManagement.delete') }}
             </el-button>
           </div>
@@ -107,6 +111,11 @@ export default {
     kb: {
       type: Object,
       default: null
+    },
+    // 空间成员（member）只读：隐藏上传 / 解析 / 删除 / 召回测试
+    readonly: {
+      type: Boolean,
+      default: false
     }
   },
   data() {
@@ -189,14 +198,17 @@ export default {
     },
 
     handleUpload() {
+      if (this.readonly) return;
       this.$emit('upload');
     },
 
     handleRetrievalTest() {
+      if (this.readonly) return;
       this.$emit('retrieval-test');
     },
 
     handleDelete(doc) {
+      if (this.readonly) return;
       if (!this.kb) return;
       this.$confirm(
         this.$t('knowledgeFileUpload.confirmDelete'),
@@ -227,6 +239,7 @@ export default {
     },
 
     handleParse(doc) {
+      if (this.readonly) return;
       this.$confirm(this.$t('knowledgeFileUpload.confirmParse'), this.$t('message.info'), {
         confirmButtonText: this.$t('knowledgeFileUpload.confirm'),
         cancelButtonText: this.$t('knowledgeFileUpload.cancel'),
@@ -421,6 +434,16 @@ export default {
 .doc-search-input {
   width: 200px;
   margin-right: 10px;
+}
+
+.doc-readonly-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 8px;
+  color: #8b96a8;
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 /* ========== Document Grid ========== */

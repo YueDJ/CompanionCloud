@@ -192,6 +192,8 @@ public class KnowledgeFilesController {
             @PathVariable("dataset_id") String datasetId,
             @RequestBody RetrievalDTO.TestReq req) {
 
+        // 召回测试属于写操作：空间 owner/admin 或平台 scope 才可执行
+        tenantAccessGuard.requireResourceManager();
         // 验证知识库权限
         KnowledgeBaseDTO pathDataset = validateKnowledgeBasePermission(datasetId);
 
