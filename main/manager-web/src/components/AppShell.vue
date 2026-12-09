@@ -162,6 +162,7 @@ const ROUTE_TITLES = {
   spaceSettings: '空间设置',
   about: '关于与许可',
   knowledgeBaseManagement: '知识库',
+  KnowledgeBaseManagement: '知识库',
   KnowledgeBaseItem: '知识库内容',
   voiceCloneManagement: '声音与音色',
   voiceResourceManagement: '声音与音色',
@@ -261,7 +262,7 @@ export default {
         { path: '/personas', label: '人格库', icon: 'el-icon-user', names: ['personas', 'RoleConfig'], badge: this.personaCount }
       ]
       if (this.features.knowledgeBase) {
-        items.push({ path: '/knowledge-base-management', label: '知识库', icon: 'el-icon-document', names: ['knowledgeBaseManagement', 'KnowledgeBaseItem'] })
+        items.push({ path: '/knowledge-base-management', label: '知识库', icon: 'el-icon-document', names: ['KnowledgeBaseManagement', 'KnowledgeBaseItem'] })
       }
       if (this.features.voiceClone) {
         items.push({ path: '/voice-clone-management', label: '声音与音色', icon: 'el-icon-microphone', names: ['voiceCloneManagement', 'voiceResourceManagement'] })

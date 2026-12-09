@@ -1,112 +1,179 @@
 <template>
-  <div class="welcome">
-    <HeaderBar />
-    <div class="main-wrapper">
-      <div class="content-panel">
-        <div class="content-area" v-loading="loading" :element-loading-text="$t('knowledgeBaseManagement.loading')">
-          <!-- Knowledge Base Cards Section -->
-          <div class="kb-section" :style="{ height: filteredKnowledgeBases.length > 0 ? 'fit-content' : '100%' }">
-            <div class="kb-section-header">
-              <h2 class="page-title">{{ $t('knowledgeBaseManagement.title') }}</h2>
-              <div class="right-operations">
-                <span v-if="isMemberOnly" class="readonly-hint">
-                  <i class="el-icon-lock"></i>
-                  空间成员仅可查看，管理操作已隐藏
-                </span>
-                <el-input
-                  :placeholder="$t('knowledgeBaseManagement.searchPlaceholder')"
-                  v-model="searchKbName"
-                  class="search-input"
-                  @keyup.enter.native="handleSearchKb"
-                  clearable
-                  prefix-icon="el-icon-search"
-                />
-                <CustomButton icon="el-icon-search" @click="handleSearchKb">
-                  {{ $t('knowledgeBaseManagement.search') }}
-                </CustomButton>
-                <CustomButton v-if="!isMemberOnly" type="confirm" icon="el-icon-plus" @click="showAddDialog">
-                  {{ $t('knowledgeBaseManagement.addKnowledgeBase') }}
-                </CustomButton>
-              </div>
+  <div class="kb-page">
+    <!-- 页头（AppShell 原生，无 HeaderBar） -->
+    <header class="page-header">
+      <div class="header-copy">
+        <p class="page-kicker">空间资源 · Knowledge</p>
+        <h1>{{ $t('knowledgeBaseManagement.title') }}</h1>
+        <p class="page-sub">
+          空间内共享的知识库
+          <span class="dot-sep"></span>
+          管理员可新建、上传与检索测试，成员仅可查看
+        </p>
+      </div>
+      <div class="header-actions">
+        <span v-if="isMemberOnly" class="readonly-chip">
+          <i class="el-icon-lock"></i>
+          成员只读
+        </span>
+        <el-button v-else type="primary" class="primary-action" icon="el-icon-plus" @click="showAddDialog">
+          {{ $t('knowledgeBaseManagement.addKnowledgeBase') }}
+        </el-button>
+      </div>
+    </header>
+
+    <!-- 统计条 -->
+    <section class="kb-stats" aria-label="知识库概览">
+      <div class="kb-stat">
+        <div class="stat-copy">
+          <span class="stat-label">知识库</span>
+          <b class="stat-value">{{ numberText(knowledgeBases.length) }}<small>个</small></b>
+          <em class="stat-note">{{ numberText(enabledCount) }} 个已启用 · {{ numberText(knowledgeBases.length - enabledCount) }} 个停用</em>
+        </div>
+        <span class="stat-icon"><i class="el-icon-notebook-2"></i></span>
+      </div>
+      <div class="kb-stat">
+        <div class="stat-copy">
+          <span class="stat-label">文档总数</span>
+          <b class="stat-value">{{ numberText(totalDocumentCount) }}<small>篇</small></b>
+          <em class="stat-note">来自 {{ numberText(knowledgeBases.length) }} 个知识库的已收录文档</em>
+        </div>
+        <span class="stat-icon mint"><i class="el-icon-document"></i></span>
+      </div>
+      <div class="kb-stat">
+        <div class="stat-copy">
+          <span class="stat-label">已挂载人格</span>
+          <b class="stat-value">{{ numberText(totalAgentCount) }}<small>次挂载</small></b>
+          <em class="stat-note warm">{{ numberText(mountedKnowledgeBaseCount) }} 个知识库已被人格引用</em>
+        </div>
+        <span class="stat-icon warm"><i class="el-icon-user-solid"></i></span>
+      </div>
+    </section>
+
+    <!-- 工具栏 -->
+    <div class="kb-toolbar">
+      <el-input
+        v-model="searchKbName"
+        class="kb-search"
+        prefix-icon="el-icon-search"
+        clearable
+        :placeholder="$t('knowledgeBaseManagement.searchPlaceholder')"
+        @keyup.enter.native="handleSearchKb"
+        @clear="handleSearchKb"
+      />
+      <el-button class="soft-button" @click="handleSearchKb">{{ $t('knowledgeBaseManagement.search') }}</el-button>
+      <div class="kb-filter" role="tablist" aria-label="状态筛选">
+        <button
+          v-for="tab in statusTabs"
+          :key="tab.value"
+          type="button"
+          class="filter-tab"
+          :class="{ active: statusFilter === tab.value }"
+          @click="statusFilter = tab.value"
+        >
+          {{ tab.label }}<i>{{ tab.count }}</i>
+        </button>
+      </div>
+      <span class="list-hint">共 {{ numberText(visibleKnowledgeBases.length) }} 个知识库 · 空间内共享，成员只读可见</span>
+    </div>
+
+    <!-- 卡片网格 -->
+    <div class="kb-body" v-loading="loading" :element-loading-text="$t('knowledgeBaseManagement.loading')">
+      <div v-if="visibleKnowledgeBases.length" class="kb-grid">
+        <article
+          v-for="(kb, index) in visibleKnowledgeBases"
+          :key="kb.datasetId || kb.id"
+          class="kb-card"
+          :class="{
+            active: selectedKb && selectedKb.datasetId === kb.datasetId,
+            off: Number(kb.status) !== 1
+          }"
+          @click="selectKnowledgeBase(kb)"
+        >
+          <div class="card-top">
+            <span class="kb-icon" :class="getCardColorClass(index)">
+              <ManualIcon :color="getIconColor(index)" />
+            </span>
+            <div class="kb-title">
+              <h3 :title="kb.name">{{ kb.name }}</h3>
+              <span>{{ updatedLabel(kb) }}</span>
             </div>
-            <div class="kb-cards-wrapper" :style="{ height: filteredKnowledgeBases.length > 0 ? 'fit-content' : '100%' }">
-              <div class="kb-arrow left" @click="scrollCards(-1)" v-if="filteredKnowledgeBases.length > 0">
-                <i class="el-icon-arrow-left"></i>
-              </div>
-              <div class="kb-cards" ref="kbCards">
-                <div
-                  v-for="(kb, index) in filteredKnowledgeBases"
-                  :key="kb.datasetId"
-                  class="kb-card"
-                  :class="{ active: selectedKb && selectedKb.datasetId === kb.datasetId, error: !!kb.errorMessage }"
-                  @click="selectKnowledgeBase(kb)"
-                >
-                  <div class="kb-card-actions-top" v-if="!isMemberOnly">
-                    <button class="kb-action-icon" :title="$t('knowledgeBaseManagement.edit')" @click.stop="editKnowledgeBase(kb)">
-                      <i class="el-icon-edit"></i>
-                    </button>
-                    <button class="kb-action-icon delete" :title="$t('knowledgeBaseManagement.delete')" @click.stop="deleteKnowledgeBase(kb)">
-                      <i class="el-icon-delete"></i>
-                    </button>
-                  </div>
-                  <div class="kb-card-top">
-                    <div class="kb-card-icon" :class="getCardColorClass(index)">
-                      <ManualIcon :color="getIconColor(index)" />
-                    </div>
-                    <div class="kb-card-info">
-                      <div class="kb-card-name">{{ kb.name }}</div>
-                      <div class="kb-card-bottom">
-                        <div class="kb-card-meta">
-                          <span>{{`文档&nbsp;&nbsp;${kb.documentCount || 0}` }}</span>
-                          <el-divider direction="vertical" />
-                          <span>{{ formatDate(kb.createdAt) }}</span>
-                          <el-divider direction="vertical" />
-                          <el-switch
-                            v-if="!isMemberOnly"
-                            v-model="kb.status"
-                            :active-value="1"
-                            :inactive-value="0"
-                            active-color="#5778ff"
-                            inactive-color="#DCDFE6"
-                            @click.native.stop
-                            @change="handleStatusChange(kb)"
-                          ></el-switch>
-                          <span v-else class="kb-status-readonly">
-                            {{ kb.status === 1 ? $t('knowledgeBaseManagement.enabled') : $t('knowledgeBaseManagement.disabled') }}
-                          </span>
-                          <el-tooltip v-if="kb.errorMessage" :content="kb.errorMessage" placement="top-end" effect="dark">
-                            <i class="kb-card-warning el-icon-warning"></i>
-                          </el-tooltip>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="kb-card-desc">{{ kb.description || '-' }}</div>
-                </div>
-                <div v-if="filteredKnowledgeBases.length === 0 && !loading" class="kb-empty">
-                  <p>{{ $t('knowledgeBaseManagement.noData') }}</p>
-                </div>
-              </div>
-              <div class="kb-arrow right" @click="scrollCards(1)" v-if="filteredKnowledgeBases.length > 0">
-                <i class="el-icon-arrow-right"></i>
-              </div>
+            <div class="kb-state">
+              <el-switch
+                v-if="!isMemberOnly"
+                :value="kb.status"
+                :active-value="1"
+                :inactive-value="0"
+                active-color="#2f6bff"
+                inactive-color="#cfd8e6"
+                @click.native.stop
+                @change="value => handleStatusChange(kb, value)"
+              />
+              <span class="pill" :class="Number(kb.status) === 1 ? 'pill-on' : 'pill-off'">
+                <i></i>
+                {{ getStatusText(kb) }}
+              </span>
             </div>
           </div>
 
-          <!-- Document Section -->
-          <KnowledgeBaseItem
-            ref="knowledgeBaseItem"
-            v-if="selectedKb"
-            :kb="selectedKb"
-            :readonly="isMemberOnly"
-            @upload="showUploadDialog"
-            @retrieval-test="showRetrievalTestDialog"
-            @view-slices="handleViewSlices"
-            @refresh="refreshDocuments"
-          />
-        </div>
+          <p class="kb-desc">{{ kb.description || '暂无描述' }}</p>
+
+          <div v-if="kb.errorMessage" class="kb-warning">
+            <i class="el-icon-warning-outline"></i>
+            <span :title="kb.errorMessage">{{ kb.errorMessage }}</span>
+          </div>
+
+          <div class="kb-meta">
+            <div><span>文档</span><b>{{ numberText(kb.documentCount) }}</b></div>
+            <i class="vr"></i>
+            <div><span>切片</span><b>{{ numberText(kb.chunkCount) }}</b></div>
+            <i class="vr"></i>
+            <div>
+              <span>挂载人格</span>
+              <b :class="{ 'is-zero': !Number(kb.agentCount) }">{{ numberText(kb.agentCount) }}</b>
+            </div>
+          </div>
+
+          <div class="kb-foot">
+            <span class="model-tag">
+              <i class="el-icon-cpu"></i>
+              {{ ragModelName(kb) }}
+            </span>
+            <div class="kb-actions">
+              <button type="button" class="link-button" @click.stop="openDetail(kb)">详情</button>
+              <button v-if="!isMemberOnly" type="button" class="soft-button xs" @click.stop="editKnowledgeBase(kb)">
+                编辑
+              </button>
+              <button v-if="!isMemberOnly" type="button" class="danger-button xs" @click.stop="deleteKnowledgeBase(kb)">
+                删除
+              </button>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <div v-else-if="!loading" class="kb-empty">
+        <span class="empty-icon"><i class="el-icon-notebook-2"></i></span>
+        <h2>{{ knowledgeBases.length ? '没有匹配的知识库' : '还没有创建知识库' }}</h2>
+        <p>{{ knowledgeBases.length ? '试试调整搜索词或状态筛选。' : '创建一个知识库后即可上传文档，并在人格中挂载使用。' }}</p>
+        <el-button v-if="!isMemberOnly && !knowledgeBases.length" type="primary" @click="showAddDialog">
+          {{ $t('knowledgeBaseManagement.addKnowledgeBase') }}
+        </el-button>
       </div>
     </div>
+
+    <!-- 文档区（沿用 KnowledgeBaseItem：上传 / 解析 / 删除 / 切片 / 召回测试） -->
+    <section v-if="selectedKb" ref="kbDetail" class="kb-detail">
+      <KnowledgeBaseItem
+        ref="knowledgeBaseItem"
+        :kb="selectedKb"
+        :readonly="isMemberOnly"
+        @upload="showUploadDialog"
+        @retrieval-test="showRetrievalTestDialog"
+        @view-slices="handleViewSlices"
+        @refresh="refreshDocuments"
+      />
+    </section>
 
     <!-- Knowledge Base Dialog -->
     <KnowledgeBaseDialog
@@ -234,7 +301,6 @@
               </div>
               <el-divider direction="vertical"></el-divider>
               <div class="chunk-right">
-                
                 <div class="chunk-content">
                   <div class="chunk-right-header">
                     <span class="chunk-source">{{ $t('knowledgeFileUpload.sourceDocument') }}：{{ chunk.document_keyword || '-' }}</span>
@@ -249,31 +315,26 @@
         </div>
       </div>
     </CustomDialog>
-
-    <el-footer>
-      <version-footer />
-    </el-footer>
   </div>
 </template>
 
 <script>
 import Api from "@/apis/api";
-import HeaderBar from "@/components/HeaderBar.vue";
-import VersionFooter from "@/components/VersionFooter.vue";
 import KnowledgeBaseDialog from "@/components/KnowledgeBaseDialog.vue";
 import KnowledgeBaseItem from "./KnowledgeBaseItem.vue";
 import ManualIcon from "@/components/ManualIcon.vue";
 import CustomDialog from "@/components/CustomDialog.vue";
 import CustomPagination from "@/components/CustomPagination.vue";
-import CustomButton from "@/components/CustomButton.vue";
 
 export default {
-  components: { HeaderBar, VersionFooter, KnowledgeBaseDialog, KnowledgeBaseItem, ManualIcon, CustomDialog, CustomPagination, CustomButton },
+  components: { KnowledgeBaseDialog, KnowledgeBaseItem, ManualIcon, CustomDialog, CustomPagination },
   data() {
     return {
       knowledgeBases: [],
       selectedKb: null,
       searchKbName: '',
+      statusFilter: 'all',
+      ragModelNames: {},
       loading: false,
       dialogVisible: false,
       dialogTitle: '',
@@ -304,9 +365,6 @@ export default {
     };
   },
   computed: {
-    filteredKnowledgeBases() {
-      return this.knowledgeBases;
-    },
     currentTenantRole() {
       // 优先使用持久化的空间作用域角色，其次会话内的 currentUserRole，最后用成员关系兜底
       const scope = this.$store.state.tenantScope || {};
@@ -349,9 +407,39 @@ export default {
       }
       return role === 'member';
     },
+    enabledCount() {
+      return this.knowledgeBases.filter((kb) => Number(kb.status) === 1).length;
+    },
+    totalDocumentCount() {
+      return this.knowledgeBases.reduce((sum, kb) => sum + (Number(kb.documentCount) || 0), 0);
+    },
+    // 后端按「知识库 → 去重后的人格集合」返回 agentCount，这里累加即为挂载关系总数
+    totalAgentCount() {
+      return this.knowledgeBases.reduce((sum, kb) => sum + (Number(kb.agentCount) || 0), 0);
+    },
+    mountedKnowledgeBaseCount() {
+      return this.knowledgeBases.filter((kb) => Number(kb.agentCount) > 0).length;
+    },
+    statusTabs() {
+      return [
+        { value: 'all', label: '全部', count: this.knowledgeBases.length },
+        { value: 'enabled', label: '已启用', count: this.enabledCount },
+        { value: 'disabled', label: '停用', count: this.knowledgeBases.length - this.enabledCount }
+      ];
+    },
+    visibleKnowledgeBases() {
+      if (this.statusFilter === 'enabled') {
+        return this.knowledgeBases.filter((kb) => Number(kb.status) === 1);
+      }
+      if (this.statusFilter === 'disabled') {
+        return this.knowledgeBases.filter((kb) => Number(kb.status) !== 1);
+      }
+      return this.knowledgeBases;
+    },
   },
   created() {
     this.fetchKnowledgeBases();
+    this.loadRagModelNames();
   },
   methods: {
     fetchKnowledgeBases() {
@@ -363,11 +451,11 @@ export default {
           if (res.data && res.data.code === 0) {
             const pageData = res.data.data || {};
             this.knowledgeBases = pageData.list || [];
-            if (this.knowledgeBases.length > 0 && !this.selectedKb) {
+            if (this.selectedKb) {
+              const updated = this.knowledgeBases.find((kb) => kb.datasetId === this.selectedKb.datasetId);
+              this.selectedKb = updated || this.knowledgeBases[0] || null;
+            } else if (this.knowledgeBases.length > 0) {
               this.selectKnowledgeBase(this.knowledgeBases[0]);
-            } else if (this.selectedKb) {
-              const updated = this.knowledgeBases.find(kb => kb.datasetId === this.selectedKb.datasetId);
-              if (updated) this.selectedKb = updated;
             }
           } else {
             this.$message.error(res.data?.msg || this.$t('knowledgeBaseManagement.getListFailed'));
@@ -380,8 +468,47 @@ export default {
       );
     },
 
+    // RAG 模型名映射（列表接口只给 ragModelId），失败时静默降级
+    loadRagModelNames() {
+      if (!Api.model || typeof Api.model.getRAGModels !== 'function') return;
+      Api.model.getRAGModels((res) => {
+        const list = res && res.data && res.data.code === 0 ? res.data.data : null;
+        if (!Array.isArray(list)) return;
+        const names = {};
+        list.forEach((model) => {
+          if (model && model.id) names[model.id] = model.modelName;
+        });
+        this.ragModelNames = names;
+      });
+    },
+
+    ragModelName(kb) {
+      if (!kb) return 'RAGFlow';
+      return this.ragModelNames[kb.ragModelId] || kb.ragModelName || kb.embeddingModel || 'RAGFlow';
+    },
+
+    numberText(value) {
+      const num = Number(value || 0);
+      return Number.isFinite(num) ? num.toLocaleString('zh-CN') : '0';
+    },
+
+    updatedLabel(kb) {
+      const date = this.formatDate(kb.updatedAt || kb.createdAt);
+      return date ? `更新于 ${date}` : '尚未更新';
+    },
+
     selectKnowledgeBase(kb) {
       this.selectedKb = kb;
+    },
+
+    openDetail(kb) {
+      this.selectKnowledgeBase(kb);
+      this.$nextTick(() => {
+        const el = this.$refs.kbDetail;
+        if (el && typeof el.scrollIntoView === 'function') {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
     },
 
     refreshDocuments() {
@@ -390,13 +517,6 @@ export default {
 
     handleSearchKb() {
       this.fetchKnowledgeBases();
-    },
-
-    scrollCards(direction) {
-      const container = this.$refs.kbCards;
-      if (container) {
-        container.scrollBy({ left: direction * 364, behavior: 'smooth' });
-      }
     },
 
     showAddDialog() {
@@ -426,21 +546,23 @@ export default {
       this.dialogVisible = true;
     },
 
-    handleStatusChange(kb) {
+    handleStatusChange(kb, value) {
       if (this.isMemberOnly) return;
+      const nextStatus = Number(value);
+      this.$set(kb, 'status', nextStatus);
       const updateForm = {
         id: kb.id,
         datasetId: kb.datasetId,
         name: kb.name,
         description: kb.description,
-        status: kb.status
+        status: nextStatus
       };
       Api.knowledgeBase.updateKnowledgeBase(kb.datasetId, updateForm, (res) => {
         if (res.data && res.data.code !== 0) {
           this.fetchKnowledgeBases();
           this.$message.error(res.data?.msg || this.$t('knowledgeBaseManagement.updateFailed'));
         } else {
-          this.$message.success(kb.status === 1 ? this.$t('knowledgeBaseManagement.enabled') : this.$t('knowledgeBaseManagement.disabled'));
+          this.$message.success(nextStatus === 1 ? this.$t('knowledgeBaseManagement.enabled') : this.$t('knowledgeBaseManagement.disabled'));
           if (this.selectedKb && this.selectedKb.datasetId === kb.datasetId) {
             this.selectedKb = { ...kb };
           }
@@ -545,11 +667,15 @@ export default {
     },
 
     formatFileSize(bytes) {
-      if (bytes === 0) return '0 B';
-      const k = 1024;
-      const sizes = ['B', 'KB', 'MB', 'GB'];
-      const i = Math.floor(Math.log(bytes) / Math.log(k));
-      return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+      if (!bytes) return '0 B';
+      const units = ['B', 'KB', 'MB', 'GB'];
+      let i = 0;
+      let size = bytes;
+      while (size >= 1024 && i < units.length - 1) {
+        size /= 1024;
+        i++;
+      }
+      return size.toFixed(1) + ' ' + units[i];
     },
 
     handleBatchUploadSubmit() {
@@ -714,379 +840,644 @@ export default {
     },
 
     getCardColorClass(index) {
-      const colors = ['blue', 'green', 'purple', 'orange', 'pink', 'cyan'];
+      const colors = ['tone-blue', 'tone-mint', 'tone-warm', 'tone-violet', 'tone-sky', 'tone-slate'];
       return colors[index % colors.length];
     },
 
     getIconColor(index) {
-      const colors = ['#2f5bff', '#34c759', '#6a5cff', '#ff9500', '#f43f7a', '#00c9db'];
+      const colors = ['#2f6bff', '#1f9b7c', '#cf7c4a', '#7a5bd6', '#2f8fc4', '#6e7c92'];
       return colors[index % colors.length];
     },
 
-    getStatusClass(kb) {
-      return kb.status === 1 ? 'active' : 'inactive';
-    },
-
     getStatusText(kb) {
-      return kb.status === 1 ? this.$t('knowledgeBaseManagement.enabled') : this.$t('knowledgeBaseManagement.disabled');
+      return Number(kb.status) === 1 ? this.$t('knowledgeBaseManagement.enabled') : this.$t('knowledgeBaseManagement.disabled');
     },
 
     formatDate(dateString) {
       if (!dateString) return '';
       const date = new Date(dateString);
+      if (Number.isNaN(date.getTime())) return '';
       return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-    },
-
-    formatFileSize(bytes) {
-      if (!bytes) return '0 B';
-      const units = ['B', 'KB', 'MB', 'GB'];
-      let i = 0;
-      let size = bytes;
-      while (size >= 1024 && i < units.length - 1) {
-        size /= 1024;
-        i++;
-      }
-      return size.toFixed(1) + ' ' + units[i];
     },
   }
 };
 </script>
 
 <style lang="scss" scoped>
-.welcome {
-  min-width: 900px;
-  min-height: 506px;
-  height: 100vh;
-  display: flex;
-  position: relative;
-  flex-direction: column;
-  background: #eff4ff;
-  background-size: cover;
-  -webkit-background-size: cover;
-  -o-background-size: cover;
-  overflow: hidden;
+.kb-page {
+  color: #15223c;
 }
 
-.main-wrapper {
-  height: calc(100vh - 63px - 35px);
-  margin: 20px 22px 0;
-  border-radius: 15px;
-  position: relative;
+/* ========== 页头 ========== */
+.page-header {
   display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.operation-bar {
-  display: flex;
+  align-items: flex-end;
   justify-content: space-between;
-  align-items: center;
-  padding: 16px 24px;
+  gap: 18px;
 }
 
-.page-title {
-  font-weight: 500;
-  font-size: 24px;
+.header-copy {
+  min-width: 0;
+}
+
+.page-kicker {
+  margin: 0 0 8px;
+  color: #2f6bff;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.page-header h1 {
   margin: 0;
+  font-size: 31px;
+  letter-spacing: -0.055em;
 }
 
-.right-operations {
+.page-sub {
+  margin: 9px 0 0;
   display: flex;
-  margin-left: auto;
   align-items: center;
+  gap: 8px;
+  color: #7b8697;
+  font-size: 14px;
 }
 
-.search-input {
-  margin-right: 10px;
-  width: 240px;
+.dot-sep {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #c4cbd6;
 }
 
-.readonly-hint {
+.header-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.primary-action {
+  height: 42px;
+  padding: 0 18px;
+  border-radius: 11px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.readonly-chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  margin-right: 12px;
-  padding: 0 10px;
-  height: 30px;
-  border-radius: 9px;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
   border: 1px solid #e2e7ef;
+  border-radius: 10px;
   background: #f4f6fa;
   color: #6b7789;
-  font-size: 12px;
+  font-size: 13px;
   white-space: nowrap;
 }
 
-.kb-status-readonly {
-  margin-left: 4px;
-  color: #7888a8;
+/* ========== 统计条 ========== */
+.kb-stats {
+  margin-top: 22px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.kb-stat {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 18px;
+  border: 1px solid #e8ecf2;
+  border-radius: 18px;
+  background: #fff;
+}
+
+.stat-copy {
+  min-width: 0;
+}
+
+.stat-label {
+  display: block;
+  color: #8791a1;
   font-size: 12px;
 }
 
-.content-panel {
-  flex: 1;
-  display: flex;
+.stat-value {
+  display: block;
+  margin-top: 6px;
+  font-size: 25px;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.stat-value small {
+  margin-left: 4px;
+  color: #98a2b3;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0;
+}
+
+.stat-note {
+  display: block;
+  margin-top: 7px;
   overflow: hidden;
-  height: 100%;
-  border-radius: 15px;
+  color: #47a98e;
+  font-size: 11px;
+  font-style: normal;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-.content-area {
-  flex: 1;
-  height: 100%;
-  min-width: 600px;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
+.stat-note.warm {
+  color: #c9794a;
 }
 
-/* ========== Knowledge Base Cards Section ========== */
-.kb-section {
-  background: #fff;
-  border-radius: 10px;
-  padding: 14px 20px;
-  border: 1px solid #f0f3f9;
+.stat-icon {
+  margin-left: auto;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: #2f6bff;
+  background: #eef4ff;
+  font-size: 19px;
 }
 
-.kb-section-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 0 16px 0;
+.stat-icon.mint {
+  color: #1f9b7c;
+  background: #eafaf4;
 }
 
-.kb-section-title {
-  font-size: 18px;
-  font-weight: 500;
-  color: #1f2a44;
+.stat-icon.warm {
+  color: #cf7c4a;
+  background: #fff3ea;
 }
 
-.kb-cards-wrapper {
+/* ========== 工具栏 ========== */
+.kb-toolbar {
+  margin-top: 18px;
   display: flex;
   align-items: center;
   gap: 12px;
+  flex-wrap: wrap;
 }
 
-.kb-cards {
-  flex: 1;
-  display: flex;
-  gap: 24px;
-  overflow-x: auto;
-  padding: 10px;
-  scroll-behavior: smooth;
-  scrollbar-width: none;
-
-  &::-webkit-scrollbar {
-    display: none;
-  }
+.kb-search {
+  width: 286px;
 }
 
-.kb-arrow {
-  width: 40px;
-  height: 40px;
-  flex-shrink: 0;
-  border-radius: 50%;
+.kb-search ::v-deep .el-input__inner {
+  height: 38px;
+  border-color: #e3e9f1;
+  border-radius: 11px;
+  font-size: 13px;
+}
+
+.soft-button {
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid #e2e8f1;
+  border-radius: 11px;
   background: #fff;
-  border: 1px solid #e7ecf5;
-  box-shadow: 0 4px 16px rgba(31, 42, 68, 0.06);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: all 0.2s;
-  color: #2f5bff;
-  font-size: 18px;
+  color: #4a5771;
+  font-size: 13px;
+  font-weight: 650;
+  box-shadow: 0 4px 12px rgba(24, 48, 88, 0.04);
+}
 
-  &:hover {
-    border-color: #2f5bff;
-    box-shadow: 0 4px 20px rgba(47, 91, 255, 0.15);
-  }
+.soft-button:hover,
+.soft-button:focus {
+  border-color: #c9d6ea;
+  color: #243450;
+  background: #fff;
+}
+
+.kb-filter {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid #e6ebf3;
+  border-radius: 11px;
+  background: #eef2f8;
+}
+
+.filter-tab {
+  height: 30px;
+  padding: 0 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #6b7789;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background 0.16s, color 0.16s, box-shadow 0.16s;
+}
+
+.filter-tab:hover {
+  color: #33425c;
+}
+
+.filter-tab.active {
+  color: #2457d6;
+  background: #fff;
+  box-shadow: 0 3px 8px rgba(24, 48, 88, 0.08);
+}
+
+.filter-tab i {
+  min-width: 17px;
+  height: 16px;
+  padding: 0 4px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  background: #e9edf4;
+  color: #7b8698;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.filter-tab.active i {
+  background: #e9f0ff;
+  color: #2457d6;
+}
+
+.list-hint {
+  margin-left: auto;
+  color: #98a2b3;
+  font-size: 12px;
+}
+
+/* ========== 卡片网格 ========== */
+.kb-body {
+  margin-top: 16px;
+  min-height: 200px;
+}
+
+.kb-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
 }
 
 .kb-card {
-  width: 300px;
-  border-radius: 8px;
-  padding: 20px;
-  border: 1px solid transparent;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 18px;
+  border: 1px solid #e8edf3;
+  border-radius: 19px;
   background: #fff;
   cursor: pointer;
-  transition: all 0.25s;
-  display: flex;
-  flex-direction: column;
-  flex: 0 0 300px;
-  position: relative;
-  box-shadow: 0 0 10px rgba(47, 91, 255, 0.15);
-
-  &:hover {
-    box-shadow: 0 0 10px rgba(47, 91, 255, 0.15);
-    border: 1px solid #6b80eb;
-  }
-
-  &.active {
-    border: 1px solid #6b80eb;
-  }
-
-  &.error {
-    background: linear-gradient(135deg, #fff5f5, #fff0f0);
-    border: 1px solid #fde2e2;
-    box-shadow: 0 0 10px rgba(245, 108, 108, 0.15);
-
-    &:hover {
-      border: 1px solid #f56c6c;
-      box-shadow: 0 0 12px rgba(245, 108, 108, 0.25);
-    }
-
-    &.active {
-      border: 1px solid #f56c6c;
-    }
-  }
+  transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
 }
 
-.kb-card-top {
+.kb-card:hover {
+  border-color: #cdddef;
+  box-shadow: 0 18px 40px rgba(24, 48, 88, 0.08);
+  transform: translateY(-2px);
+}
+
+.kb-card.active {
+  border-color: #6b80eb;
+  box-shadow: 0 0 0 3px rgba(47, 107, 255, 0.1);
+}
+
+.kb-card.off {
+  background: #fbfcfe;
+  border-style: dashed;
+}
+
+.kb-card.off .kb-title h3,
+.kb-card.off .kb-desc {
+  color: #6d788c;
+}
+
+.card-top {
   display: flex;
   align-items: flex-start;
-  gap: 16px;
-  margin-bottom: 12px;
+  gap: 11px;
 }
 
-.kb-card-warning {
-  color: #e6a23c;
-  font-size: 16px;
-  cursor: pointer;
-  vertical-align: middle;
-  margin-left: 6px;
-  animation: warning-pulse 2s ease-in-out infinite;
+.kb-icon {
+  width: 42px;
+  height: 42px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
 }
 
-@keyframes warning-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
+.kb-icon ::v-deep svg {
+  width: 21px;
+  height: 21px;
 }
 
-.kb-card-actions-top {
-  position: absolute;
-  top: 10px;
-  right: 4px;
-  display: flex;
-  z-index: 2;
+.tone-blue {
+  color: #2f6bff;
+  background: linear-gradient(145deg, #eef4ff, #e3ecff);
 }
 
-.kb-action-icon {
-  width: 24px;
-  height: 24px;
-  border-radius: 4px;
-  border: none;
-  background: transparent;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  color: #6b7280;
-  font-size: 13px;
-  transition: all 0.2s;
-  padding: 0;
-
-  &:hover {
-    color: #2f5bff;
-  }
-
-  &.delete:hover {
-    color: #ff5a5f;
-  }
+.tone-mint {
+  color: #1f9b7c;
+  background: linear-gradient(145deg, #ecfbf6, #d9f6ec);
 }
 
-.kb-card-icon {
-  width: 56px;
-  height: 56px;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 24px;
-  flex-shrink: 0;
-
-  &.blue {
-    background: linear-gradient(135deg, #e8ecff, #d4daff);
-    color: #2f5bff;
-  }
-  &.purple {
-    background: linear-gradient(135deg, #ede8ff, #dcd4ff);
-    color: #6a5cff;
-  }
-  &.green {
-    background: linear-gradient(135deg, #e2f9ed, #c8f0d8);
-    color: #34c759;
-  }
-  &.orange {
-    background: linear-gradient(135deg, #fff3e0, #ffe4b8);
-    color: #ff9500;
-  }
-  &.pink {
-    background: linear-gradient(135deg, #ffe4ed, #ffc8db);
-    color: #f43f7a;
-  }
-  &.cyan {
-    background: linear-gradient(135deg, #dff8fa, #c4f0f4);
-    color: #00c9db;
-  }
+.tone-warm {
+  color: #cf7c4a;
+  background: linear-gradient(145deg, #fff4ec, #ffe8da);
 }
 
-.kb-card-info {
-  height: 100%;
-  flex: 1;
+.tone-violet {
+  color: #7a5bd6;
+  background: linear-gradient(145deg, #f3efff, #e8e0ff);
+}
+
+.tone-sky {
+  color: #2f8fc4;
+  background: linear-gradient(145deg, #ecf8ff, #dbefff);
+}
+
+.tone-slate {
+  color: #6e7c92;
+  background: linear-gradient(145deg, #f4f6fa, #e9edf4);
+}
+
+.kb-title {
   min-width: 0;
+  flex: 1;
+  padding-top: 1px;
+}
+
+.kb-title h3 {
+  margin: 0;
+  overflow: hidden;
+  color: #1b2233;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kb-title span {
+  display: block;
+  margin-top: 5px;
+  color: #98a2b3;
+  font-size: 11px;
+}
+
+.kb-state {
+  flex: none;
+  margin-left: auto;
   display: flex;
   flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
 }
 
-.kb-card-name {
-  font-size: 18px;
-  font-weight: 500;
-  color: #1f2a44;
-  margin-bottom: 6px;
+.kb-state ::v-deep .el-switch {
+  height: 18px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-align: left;
 }
 
-.kb-card-desc {
-  font-size: 14px;
-  text-align: left;
-  color: #7888a8;
-  line-height: 1.5;
+.pill i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.pill-on {
+  color: #1f9b7c;
+  background: #eafaf4;
+  border: 1px solid #c8f0e4;
+}
+
+.pill-off {
+  color: #8590a2;
+  background: #f2f4f8;
+  border: 1px solid #e4e8ef;
+}
+
+.kb-desc {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  min-height: 37px;
+  margin: 12px 0 0;
+  color: #8791a1;
+  font-size: 12px;
+  line-height: 1.7;
+  text-align: left;
 }
 
-.kb-card-bottom {
-  margin-top: auto;
+.kb-warning {
+  margin-top: 10px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 9px;
+  border: 1px solid #ffd8c3;
+  border-radius: 9px;
+  background: #fff2e9;
+  color: #b8602f;
+  font-size: 11.5px;
 }
 
-.kb-card-meta {
-  font-size: 12px;
-  color: #a0aec0;
+.kb-warning span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-.kb-empty {
+.kb-meta {
+  margin-top: 13px;
+  padding: 9px 12px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border: 1px solid #eff2f7;
+  border-radius: 12px;
+  background: #f7f9fc;
+}
+
+.kb-meta > div {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 120px;
-  width: 100%;
-  color: #b0bbc9;
-  font-size: 14px;
+  gap: 2px;
+}
 
-  i {
-    font-size: 36px;
-    margin-bottom: 8px;
-  }
+.kb-meta span {
+  color: #98a2b3;
+  font-size: 10px;
+}
+
+.kb-meta b {
+  color: #1b2233;
+  font-size: 13px;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+}
+
+.kb-meta b.is-zero {
+  color: #b0b9c7;
+}
+
+.kb-meta .vr {
+  width: 1px;
+  height: 22px;
+  background: #e7ecf3;
+}
+
+.kb-foot {
+  margin-top: auto;
+  padding-top: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.model-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  color: #7b8698;
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.model-tag i {
+  flex: none;
+  color: #9aa5b6;
+  font-size: 13px;
+}
+
+.kb-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.link-button {
+  padding: 4px 2px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #2f6bff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.link-button:hover {
+  color: #1d55d6;
+}
+
+.soft-button.xs,
+.danger-button.xs {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 680;
+}
+
+.danger-button {
+  border: 1px solid #ffe0d3;
+  background: #fff;
+  color: #c4683c;
+  cursor: pointer;
+  transition: background 0.18s, border-color 0.18s;
+}
+
+.danger-button:hover {
+  background: #fff4ee;
+  border-color: #ffccb6;
+}
+
+/* ========== 空状态 ========== */
+.kb-empty {
+  padding: 56px 24px;
+  border: 1px dashed #d9e1eb;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.72);
+  text-align: center;
+}
+
+.empty-icon {
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 14px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: #edf3ff;
+  color: #2f6bff;
+  font-size: 20px;
+}
+
+.kb-empty h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.kb-empty p {
+  margin: 9px 0 18px;
+  color: #8791a1;
+  font-size: 13px;
+}
+
+/* ========== 文档区 ========== */
+.kb-detail {
+  margin-top: 20px;
+}
+
+.kb-detail ::v-deep .doc-section {
+  border: 1px solid #e8ecf2;
+  border-radius: 18px;
+  padding: 18px 20px;
+}
+
+.kb-detail ::v-deep .doc-section-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #1b2233;
+}
+
+.kb-detail ::v-deep .doc-section-count {
+  font-size: 12px;
+  color: #98a2b3;
 }
 
 /* ========== Slice Dialog ========== */
@@ -1125,17 +1516,6 @@ export default {
   }
 }
 
-.slice-header-info {
-  margin-bottom: 10px;
-  p {
-    margin: 0;
-    font-size: 14px;
-    strong {
-      color: #374151;
-    }
-  }
-}
-
 .slice-card-content {
   background: #fff;
   border: 1px solid #f0f0f0;
@@ -1143,13 +1523,6 @@ export default {
   padding: 12px;
   text-align: left;
 
-  &::-webkit-scrollbar {
-    width: 4px;
-  }
-  &::-webkit-scrollbar-thumb {
-    background: #e0e0e0;
-    border-radius: 2px;
-  }
   .clice-index {
     color: #467afe;
     display: inline-block;
@@ -1180,7 +1553,6 @@ export default {
   display: flex;
   justify-content: center;
 }
-
 
 /* ========== Selected Files List ========== */
 .selected-files-section {
@@ -1290,12 +1662,10 @@ export default {
       align-items: center;
 
       .chunk-similarity {
-        // font-size: 12px;
         color: #409eff;
         white-space: nowrap;
 
         .similarity-label {
-          // font-size: 12px;
           color: #333;
           margin-bottom: 4px;
         }
@@ -1352,17 +1722,43 @@ export default {
         white-space: normal;
         background: #fff;
         border-radius: 4px;
-        // max-height: 150px;
-        // overflow-y: auto;
         font-size: 14px;
         line-height: 1.6;
-        // white-space: pre-wrap;
-        // word-break: break-word;
         > p {
           margin: 0;
         }
       }
     }
+  }
+}
+
+@media (max-width: 1360px) {
+  .kb-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 960px) {
+  .kb-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .kb-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .page-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .kb-search {
+    width: 100%;
+  }
+
+  .list-hint {
+    width: 100%;
+    margin-left: 0;
   }
 }
 </style>

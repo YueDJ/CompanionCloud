@@ -16,6 +16,10 @@
         </el-select>
       </el-form-item>
     </el-form>
+    <div class="dialog-hint">
+      <i class="el-icon-magic-stick"></i>
+      <span><b>名称与描述会显著影响 AI 调用知识库的准确性</b>，建议写清用途与覆盖范围。</span>
+    </div>
   </CustomDialog>
 </template>
 
@@ -186,21 +190,23 @@ export default {
 
   ::v-deep .el-form-item__label {
     font-weight: 500;
-    color: #34495e;
+    color: #3b4a64;
     font-size: 14px;
   }
 
   ::v-deep .el-input {
     .el-input__inner {
-      height: 36px;
+      height: 38px;
       font-size: 14px;
-      border-radius: 4px;
-      border: 1px solid #ddd;
+      border-radius: 10px;
+      border: 1px solid #e0e6ef;
+      background: #fbfcfe;
       transition: all 0.3s ease;
 
       &:focus {
-        border-color: #5f70f3;
-        box-shadow: 0 0 0 2px rgba(95, 112, 243, 0.2);
+        border-color: #2f6bff;
+        background: #fff;
+        box-shadow: 0 0 0 3px rgba(47, 107, 255, 0.12);
       }
     }
   }
@@ -208,29 +214,58 @@ export default {
   ::v-deep .el-textarea {
     .el-textarea__inner {
       font-size: 14px;
-      border-radius: 4px;
-      border: 1px solid #ddd;
+      border-radius: 10px;
+      border: 1px solid #e0e6ef;
+      background: #fbfcfe;
+      line-height: 1.75;
       transition: all 0.3s ease;
 
       &:focus {
-        border-color: #5f70f3;
-        box-shadow: 0 0 0 2px rgba(95, 112, 243, 0.2);
+        border-color: #2f6bff;
+        background: #fff;
+        box-shadow: 0 0 0 3px rgba(47, 107, 255, 0.12);
       }
     }
   }
 
   ::v-deep .el-select {
     .el-input__inner {
-      height: 36px;
+      height: 38px;
       font-size: 14px;
-      border-radius: 4px;
-      border: 1px solid #ddd;
+      border-radius: 10px;
+      border: 1px solid #e0e6ef;
+      background: #fbfcfe;
       transition: all 0.3s ease;
 
       &:focus {
-        border-color: #5f70f3;
-        box-shadow: 0 0 0 2px rgba(95, 112, 243, 0.2);
+        border-color: #2f6bff;
+        background: #fff;
+        box-shadow: 0 0 0 3px rgba(47, 107, 255, 0.12);
       }
+    }
+  }
+
+  .dialog-hint {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid #dbe6ff;
+    border-radius: 10px;
+    background: #f3f7ff;
+    color: #56678a;
+    font-size: 12px;
+    line-height: 1.65;
+    text-align: left;
+
+    i {
+      margin-top: 2px;
+      color: #4176ec;
+    }
+
+    b {
+      color: #2b4b8f;
+      font-weight: 700;
     }
   }
 
