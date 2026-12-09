@@ -4,6 +4,11 @@ WORKDIR /app
 COPY main/manager-web/package*.json ./
 RUN npm install
 ENV NODE_OPTIONS=--max-old-space-size=3072
+# 接收 compose 传入的前端构建参数（子路径部署时 publicPath 需为 /sparkii/）
+ARG VUE_APP_PUBLIC_PATH=/
+ARG VUE_APP_API_BASE_URL=/xiaozhi
+ENV VUE_APP_PUBLIC_PATH=${VUE_APP_PUBLIC_PATH}
+ENV VUE_APP_API_BASE_URL=${VUE_APP_API_BASE_URL}
 COPY main/manager-web .
 RUN npm run build
 
